@@ -2,7 +2,7 @@
 SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 -->
-# Sionna RK deployment workspace
+# deploy_sionnaRK_RM500QL_B210
 
 [Operation manual](操作手册.md) · [Deployment profile](config/b01-rm500q/README.md) · [Migration report](docs/B01_migration_report.md) · [Realtime and MPS changes](docs/B01_realtime_MPS.md) · [E2 statistics](docs/B01_xapp_stats.md) · [Source versions](references.lock.json) · [Official Sionna RK](https://github.com/NVlabs/sionna-rk)
 
@@ -44,8 +44,8 @@ The frozen radio acceptance record is `RK-RX45-SNR25-20261201`. The directory re
 Use a native ARM64 Spark with DGX OS / Ubuntu 24.04, the NVIDIA GPU driver and CUDA MPS, and Docker access. The setup command obtains pinned public sources, installs Python dependencies, and builds OAI, RK plugins, and FlexRIC locally. `--install-system-deps` installs the Ubuntu build dependencies and CUDA 13.0 toolkit if missing.
 
 ```bash
-git clone https://github.com/Ruibin2000/Sionna_RK_workspace.git
-cd Sionna_RK_workspace
+git clone https://github.com/Ruibin2000/deploy_sionnaRK_RM500QL_B210.git
+cd deploy_sionnaRK_RM500QL_B210
 ./scripts/rk setup --init-local
 ```
 
