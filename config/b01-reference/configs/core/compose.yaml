@@ -1,0 +1,218 @@
+services:
+  mysql:
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    volumes:
+    - ./schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+    - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -u root --silent
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.131
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+    env_file:
+    - ../../secrets/core.env
+  oai-udr:
+    image: oaisoftwarealliance/oai-udr:v2.2.0@sha256:f22f0c5b952096552d3ce82bcc437b74df2a2f17285842f1573ad1c3b96f2f5c
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-udr/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.136
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-udm:
+    image: oaisoftwarealliance/oai-udm:v2.2.0@sha256:282723481eb25c539b8c49c6f15ae853bcef7d996b761a9c402f4901ffe01070
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-udm/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+    - oai-nrf
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.137
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-ausf:
+    image: oaisoftwarealliance/oai-ausf:v2.2.0@sha256:405b3cb42fad77d5b1de89795cc5a412907b7998913cd32441d5367231082f3b
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-ausf/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+    - oai-nrf
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.138
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-nrf:
+    image: oaisoftwarealliance/oai-nrf:v2.2.0@sha256:50614b872d767792d23a8ec669df5e2dfe422eab6ce0fef599c2978627c2846f
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-nrf/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.130
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-amf:
+    image: oaisoftwarealliance/oai-amf:v2.2.0@sha256:1deef436cfdba797e3b1d66cad6a1cda8dba4f96efdd20d72645a9b571626c6f
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    - 38412/sctp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-amf/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+    - oai-nrf
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.132
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-smf:
+    image: oaisoftwarealliance/oai-smf:v2.2.0@sha256:296e9a753c22e441e345e87517f358b0d37b3fb725bb89f0bb4a13b583033279
+    expose:
+    - 80/tcp
+    - 8080/tcp
+    - 8805/udp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-smf/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+    - oai-nrf
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.133
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-upf:
+    image: oaisoftwarealliance/oai-upf:v2.2.0@sha256:590640927f689da06459b4502ec2bcc220ad90b329ae4e19d7b2535fce0bd291
+    expose:
+    - 2152/udp
+    - 8805/udp
+    volumes:
+    - ../../secrets/core-config.yaml:/openair-upf/etc/config.yaml:ro
+    environment:
+    - TZ=Europe/Paris
+    depends_on:
+    - oai-nrf
+    cap_add:
+    - NET_ADMIN
+    - SYS_ADMIN
+    cap_drop:
+    - ALL
+    privileged: true
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.134
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+  oai-ext-dn:
+    privileged: true
+    init: true
+    image: oaisoftwarealliance/trf-gen-cn5g:latest@sha256:3f9ab2e401d2a010b568e78db087b5d1526b8756f1056087939116f6138340a6
+    environment:
+    - UPF_FQDN=oai-upf
+    - UE_NETWORK=12.79.0.0/24
+    - USE_FQDN=yes
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - ip route show 12.79.0.0/24 | grep -q .
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      public_net:
+        ipv4_address: 192.168.79.135
+    platform: linux/arm64
+    restart: 'no'
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '3'
+networks:
+  public_net:
+    driver: bridge
+    name: oai-b210-rm500q-core
+    ipam:
+      config:
+      - subnet: 192.168.79.128/26
+        gateway: 192.168.79.129
+    driver_opts:
+      com.docker.network.bridge.name: oai-b210-core
+volumes:
+  mysql_data: {}
+name: oai-b210-rm500q

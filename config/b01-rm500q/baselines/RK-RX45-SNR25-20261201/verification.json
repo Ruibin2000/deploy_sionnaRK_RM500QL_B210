@@ -1,0 +1,33 @@
+{
+  "checked_local": "2026-12-01T20:05:43.753737-05:00",
+  "baseline_selection_and_lock_tests": {
+    "passed": 6,
+    "failed": 0,
+    "radio_started": false
+  },
+  "command_blocks_syntax": {
+    "passed": 8,
+    "executed": false
+  },
+  "GUI_dry_run": {
+    "with_noise": true,
+    "send_cir": true,
+    "noise_forwarding": "unchanged GUI parameters",
+    "GUI_launched": false
+  },
+  "Native_B01": {
+    "frozen_files_verified": 17,
+    "tracked_changes": 0
+  },
+  "RK_software_and_configuration_locks": "passed by run verify --stats",
+  "current_runtime_state": {
+    "gNB": "stopped",
+    "RIC_xApp": "stopped",
+    "QMI_session": "absent",
+    "core_services": "all9 exited",
+    "last_gNB_exit": "SIGTERM"
+  },
+  "current_online_acceptance_performed": false,
+  "online_reference_acceptance": "acceptance.json",
+  "radio_started_or_restarted_during_freeze": false
+}

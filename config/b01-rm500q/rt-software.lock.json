@@ -1,0 +1,32 @@
+{
+  "base_binary_unchanged": true,
+  "GPU_plugins_unchanged": true,
+  "cuda": "13.0",
+  "change": "CIR loader linear parsing outside lock, PI short publish, per-thread snapshots",
+  "patch_sha256": "446e836df9fc3331caaf7713b3ef5fa2eb337f0e69e475cbee3f2796137ee9ed",
+  "sha256": {
+    "build/ran-rt/nr-softmodem": "f46ada7c8655c8538bda8bb16488338959eeb5c7d51dfb4f251e943b426650e0",
+    "build/ran-rt/libchn_emu.so": "2a1f3c9611f8e79327002aefd50e07d17b8dfb4dea4cf13f667e39a4097f3cb6",
+    "build/ran-rt/libcir_file.so": "65ec2280917041f8791e06cffbc6b1bdca93a21c2102760f5323cb05fea8b2ba",
+    "build/ran-rt/libcir_zmq.so": "9c1a79b0146100839e4894d6410739404ab6b18e587d4d43716d3436ba357268",
+    "build/ran-rt/libcoding.so": "1cb89594a2d14d7e86c7c415268cc98b5b0bf234b3213a132114fdd3938d97fa",
+    "build/ran-rt/libdemapper_capture.so": "00dc03c2cec5daec41aecb40a408faa34086d7619fc11095c94bea87a18ea90b",
+    "build/ran-rt/libdemapper_orig.so": "18e950289290ea01aa2bf768256ae9ce5326fca0d7c7f6b696de8f13af9b101a",
+    "build/ran-rt/libdemapper_trt.so": "b16a17e3a8f6ea4e23f327e1401bc43469a19328e5c7d6306d0951dd2980f5d6",
+    "build/ran-rt/libdfts.so": "45092b62954370221dbc263b99fad1e0d29397dc902f5b004849290bfb6affa1",
+    "build/ran-rt/libldpc.so": "a9351ccb9b5d0b7e67dee1324aca29758c46ee310130f818ae5287c89ce4755f",
+    "build/ran-rt/libldpc_cuda.so": "fa5191d66d6ff08c361529be0fef4b3a44b7dffbc132e13b0c66cc81981c3d8c",
+    "build/ran-rt/libldpc_orig.so": "07b4a71e8a1ddeeee174653128a81cb3316f5448c2e02c5a114190b80bb9b77a",
+    "build/ran-rt/liblink_adaptation.so": "4f69fd06f674d14029f5188dad3a6ef050e9001cbd3f988774e6e1d941e34a71",
+    "build/ran-rt/liblink_adaptation_log.so": "a940ff3d6c6842efd7e83457129fca334c8232726cda90a1979b2b212ea18123",
+    "build/ran-rt/liblink_adaptation_mcs_hist_log.so": "307dee7eec1d32697403a5a987e6f345ea61330f3c62419a3f99d8cbca381cfe",
+    "build/ran-rt/liblink_adaptation_mcs_hist_olla.so": "bef23400e8f6617a4ba94f5c3d8c5777c2a11872e92c734f332785d57853a774",
+    "build/ran-rt/liblink_adaptation_olla.so": "63351fe746de0ee32b79c8c32ea5efb06f4040f09ae4e620c2a20bda7c5495a4",
+    "build/ran-rt/liblink_adaptation_orig.so": "4f69fd06f674d14029f5188dad3a6ef050e9001cbd3f988774e6e1d941e34a71",
+    "build/ran-rt/liboai_device.so": "c941f49260760172d34624d58fb077403dd4fff3dff07aa717dfebce99c18c72",
+    "build/ran-rt/liboai_usrpdevif.so": "c941f49260760172d34624d58fb077403dd4fff3dff07aa717dfebce99c18c72",
+    "build/ran-rt/libparams_libconfig.so": "536f1b7a0761a6c1a1da8a6b89c7b2b98f298c5c070eb727ca95c11484ee0e4b",
+    "build/ran-rt/libreceiver_capture.so": "1751ba81c08d2e39b2d6ade9275435a934afdbb941b503cdbfb0ec220bdeec8d",
+    "build/ran-rt/libreceiver_trt.so": "ed5949ef88c377e10c711205338c3478521cbfb6527aad848444919ed30624da"
+  }
+}

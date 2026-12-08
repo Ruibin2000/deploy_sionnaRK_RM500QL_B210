@@ -1,0 +1,169 @@
+diff --git a/doc/source/setup/quectel.rst b/doc/source/setup/quectel.rst
+index f80b508..9eff827 100644
+--- a/doc/source/setup/quectel.rst
++++ b/doc/source/setup/quectel.rst
+@@ -49,6 +49,66 @@ Configure the network connection using the `NetworkManager`:
+ 
+ In case of an Ubuntu system, the Quectel QConnectManager is highly recommended.
+ 
++DGX Spark / B210 timing profile
++------------------------------
++
++For the local wired B210 experiment, start the core and gNB from the repository root:
++
++.. code-block:: bash
++
++   ./scripts/start_b200_timing.sh
++
++The B200 environment currently selects ``gnb.sa.band78.24prbs.timing.conf``. It pins L1 RX
++to CPU 5, L1 TX to CPU 6, the RU/UHD threads to CPU 7, and the two RU workers to
++CPUs 8 and 9. The gNB worker pool uses CPUs 15 through 19. These are the
++Cortex-X925 performance cores on this Spark; the launcher verifies their CPU IDs.
++The container retains real-time scheduling permissions and unlimited locked memory.
++``sl_ahead=8`` gives the transmit pipeline four milliseconds of preparation at
++30 kHz subcarrier spacing. ``min_rxtxtime=8`` provides matching UE response
++timing. The random-access response window remains 20 slots (10 milliseconds).
++
++This launcher stops the optional RIC and monitoring xApp. The profile disables
++E2 telemetry, statistics and the telnet server, while retaining the real PHY,
++MAC, RRC and core functions required by a physical modem. Channel emulation is
++disabled. The original wired radio configuration remains available alongside it.
++
++Verify the running thread placement with:
++
++.. code-block:: bash
++
++   docker exec oai-gnb ps -eLo tid,cls,rtprio,psr,comm
++
++Check UHD underflow/late messages during a registration attempt as well as idle
++operation. Container health only verifies that the process is running; it does
++not establish radio timing or successful modem registration.
++
++The n77 and n78 profiles use the same 3604.8 MHz RF carrier, bandwidth, gains
++and power settings. Direct modem testing found that carrier-policy and effective
++SA band lists can change after SIM initialization: a band visible immediately
++after reboot may disappear after 15 seconds. The overlap preference ``77:78``
++avoids restricting acquisition to one alias, but does not override carrier policy.
++Query both ``AT+QNWPREFCFG="policy_band"`` and
++``AT+QNWPREFCFG="ue_capability_band"`` after SIM readiness and again after
++30–60 seconds before selecting an advertised NR band. The ordinary
++``nr5g_band`` query alone does not establish effective support. Current testing
++uses n78; a direct scan decoded the complete target identity on that band.
++
++To preview a bounded PRACH detection/sequence matrix:
++
++.. code-block:: bash
++
++   python3 scripts/check_b200_config_matrix.py --list
++   python3 scripts/check_b200_config_matrix.py --output /tmp/b200-prach-matrix
++   python3 scripts/check_b200_config_matrix.py --check /tmp/b200-prach-matrix/prach-120-zcz-13.conf
++
++The checker permits only four PRACH detection thresholds (150, 120, 100, 80)
++and two zero-correlation-zone values (15, 13). It rejects changes to every other
++configuration token, including frequency, gains, amplitude, TDD and UE power
++control. These commands prepare or validate files; they do not start a test.
++Run cases only after verifying cell visibility, log each registration attempt,
++and distinguish false preamble detections from successful Msg3/RRC/NAS progress.
++Software configuration checks cannot certify cable loss or attenuator ratings.
++
+ 
+ .. _at-commands:
+ 
+diff --git a/scripts/start_mps.sh b/scripts/start_mps.sh
+index 4456d06..eeba332 100755
+--- a/scripts/start_mps.sh
++++ b/scripts/start_mps.sh
+@@ -1,21 +1,58 @@
+-#!/bin/bash
++#!/usr/bin/env bash
++set -euo pipefail
+ 
+-export CUDA_MPS_PIPE_DIRECTORY=/tmp/nvidia-mps
+-export CUDA_MPS_LOG_DIRECTORY=/tmp/nvidia-log
++export CUDA_MPS_PIPE_DIRECTORY="${CUDA_MPS_PIPE_DIRECTORY:-/tmp/nvidia-mps}"
++export CUDA_MPS_LOG_DIRECTORY="${CUDA_MPS_LOG_DIRECTORY:-/tmp/nvidia-log}"
++mps_percentage="${MPS_ACTIVE_THREAD_PCT:-30}"
++mps_timeout="${MPS_CONTROL_TIMEOUT:-5}"
++script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ 
+-mkdir -p $CUDA_MPS_PIPE_DIRECTORY
+-chmod 1777 $CUDA_MPS_PIPE_DIRECTORY
+-mkdir -p $CUDA_MPS_LOG_DIRECTORY
+-chmod 1777 $CUDA_MPS_LOG_DIRECTORY
++if ! [[ "$mps_percentage" =~ ^[0-9]+([.][0-9]+)?$ ]] ||
++    ! awk -v value="$mps_percentage" 'BEGIN { exit !(value > 0 && value <= 100) }'; then
++    echo "MPS_ACTIVE_THREAD_PCT must be greater than 0 and at most 100." >&2
++    exit 1
++fi
++
++mkdir -p -- "$CUDA_MPS_PIPE_DIRECTORY" "$CUDA_MPS_LOG_DIRECTORY"
++chmod 1777 -- "$CUDA_MPS_PIPE_DIRECTORY" "$CUDA_MPS_LOG_DIRECTORY"
++# Serialize this launcher's cleanup/start sequence. Do not pass the lock to
++# NVIDIA children: the detached daemon must not retain it after startup.
++exec 9>>"$CUDA_MPS_PIPE_DIRECTORY/.sionna-start.lock"
++if ! flock -w "$mps_timeout" 9; then
++    echo "Another MPS startup is in progress at $CUDA_MPS_PIPE_DIRECTORY." >&2
++    exit 1
++fi
++
++mps_command() {
++    timeout --kill-after=2s "${mps_timeout}s" nvidia-cuda-mps-control 9>&- <<< "$1"
++}
++
++if [[ -S "$CUDA_MPS_PIPE_DIRECTORY/control" ]]; then
++    if mps_servers=$(mps_command get_server_list); then
++        for mps_pid in $mps_servers; do
++            if [[ "$mps_pid" =~ ^[0-9]+$ && -d "/proc/$mps_pid" ]] &&
++                [[ "$(stat -c %u "/proc/$mps_pid")" != "$(id -u)" ]]; then
++                echo "MPS server $mps_pid runs as another user. The gNB, MPS server and GUI must use the same UID." >&2
++                exit 1
++            fi
++        done
++        echo "MPS controller is responding at $CUDA_MPS_PIPE_DIRECTORY."
++        exit 0
++    fi
++fi
++
++# NVIDIA quit can leave sockets behind. A failed probe alone does not justify
++# removing them: the helper also checks processes, ownership and endpoint types.
++python3 "$script_dir/cleanup_stale_mps.py" "$CUDA_MPS_PIPE_DIRECTORY"
+ 
+-ps aux | grep nvidia-cuda-mps | grep -v grep > /dev/null
+-if [ $? -ne 0 ]; then
+-    echo "Starting MPS Server"
+-    CUDA_VISIBLE_DEVICES=0 \
+-    CUDA_MPS_PIPE_DIRECTORY=$CUDA_MPS_PIPE_DIRECTORY \
+-    CUDA_MPS_LOG_DIRECTORY=$CUDA_MPS_LOG_DIRECTORY \
+-    nvidia-cuda-mps-control -d 
+-    USERID=`id -u $USER`
+-    echo set_default_active_thread_percentage 30.0 | nvidia-cuda-mps-control
+-    echo start_server -uid $USERID | nvidia-cuda-mps-control
++echo "Starting MPS for UID $(id -u), active thread percentage $mps_percentage."
++CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" \
++    timeout --kill-after=2s "${mps_timeout}s" nvidia-cuda-mps-control -d 9>&-
++mps_command "set_default_active_thread_percentage $mps_percentage"
++mps_command "start_server -uid $(id -u)"
++mps_servers=$(mps_command get_server_list)
++if ! [[ "$mps_servers" =~ [0-9]+ ]]; then
++    echo "MPS did not report a server. Check $CUDA_MPS_LOG_DIRECTORY/server.log." >&2
++    exit 1
+ fi
++echo "MPS server(s): $mps_servers"
+diff --git a/scripts/stop_mps.sh b/scripts/stop_mps.sh
+index dae2608..78f2676 100755
+--- a/scripts/stop_mps.sh
++++ b/scripts/stop_mps.sh
+@@ -1,4 +1,10 @@
+-#!/bin/bash
++#!/usr/bin/env bash
++set -euo pipefail
+ 
+-echo "Stopping MPS Server"
+-echo "quit" | nvidia-cuda-mps-control
++export CUDA_MPS_PIPE_DIRECTORY="${CUDA_MPS_PIPE_DIRECTORY:-/tmp/nvidia-mps}"
++export CUDA_MPS_LOG_DIRECTORY="${CUDA_MPS_LOG_DIRECTORY:-/tmp/nvidia-log}"
++echo "Stopping MPS. Stop its GPU clients first."
++if ! timeout --kill-after=2s "${MPS_CONTROL_TIMEOUT:-5}s" nvidia-cuda-mps-control <<< quit; then
++    echo "MPS did not stop normally. Run scripts/repair_mps.py as root." >&2
++    exit 1
++fi

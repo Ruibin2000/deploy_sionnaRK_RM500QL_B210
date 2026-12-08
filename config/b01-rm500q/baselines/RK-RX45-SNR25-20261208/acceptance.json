@@ -1,0 +1,9 @@
+{
+  "scope": "workspace layout and portability refactor; radio settings inherited without RF retest",
+  "reference_acceptance": "../RK-RX45-SNR25-20261201/acceptance.json",
+  "measured_reference_UL_receiver_Mbps": 24.5,
+  "reference_CIR": "unit tap, zero added noise, GUI off",
+  "new_RF_acceptance_performed": false,
+  "second_Spark_rebuild_verified": false,
+  "noisy_GUI_long_duration_acceptance": false
+}

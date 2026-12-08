@@ -1,0 +1,112 @@
+diff --git a/plugins/common/build-trt-common.sh b/plugins/common/build-trt-common.sh
+index 5089b5b..171c5ad 100755
+--- a/plugins/common/build-trt-common.sh
++++ b/plugins/common/build-trt-common.sh
+@@ -33,7 +33,8 @@ resolve_trtexec() {
+ }
+ 
+ # Echo the TensorRT major version reported by trtexec.
+-# trtexec prints the version as a packed integer whose encoding changed across
++# Newer trtexec releases print a dotted version (e.g. "11.5.0.63"). Older
++# releases print a banner with a packed integer whose encoding changed across
+ # major releases:
+ #   * TensorRT <= 9  : major*1000  + minor*100 + patch  (e.g. 8.6.0.2 -> "8602")
+ #   * TensorRT >= 10 : major*10000 + minor*100 + patch  (e.g. 11.1.0   -> "110100")
+@@ -42,8 +43,15 @@ trt_major_version() {
+     if [ -z "$TRTEXEC" ]; then
+         resolve_trtexec || return 1
+     fi
+-    local version
+-    version=$("$TRTEXEC" --version 2>/dev/null | grep -oP 'TensorRT v\K[0-9]+' | head -n1)
++    local version_output version
++    # Some older releases print their banner but reject --version. Preserve
++    # support for that output even when the command exits unsuccessfully.
++    version_output=$("$TRTEXEC" --version 2>/dev/null) || true
++    if [[ "$version_output" =~ ^[[:space:]]*([0-9]+)\.[0-9]+(\.[0-9]+)*[[:space:]]*$ ]]; then
++        echo "${BASH_REMATCH[1]}"
++        return 0
++    fi
++    version=$(printf '%s\n' "$version_output" | grep -oP 'TensorRT v\K[0-9]+' | head -n1)
+     if [ -z "$version" ]; then
+         echo "ERROR: could not parse TensorRT version from '$TRTEXEC --version'" >&2
+         return 1
+diff --git a/plugins/ric_xapps/src/zmq_stats_server.py b/plugins/ric_xapps/src/zmq_stats_server.py
+index 801f995..179072f 100644
+--- a/plugins/ric_xapps/src/zmq_stats_server.py
++++ b/plugins/ric_xapps/src/zmq_stats_server.py
+@@ -40,6 +40,37 @@ prb_tracking = {}  # {rnti: {'dl_prbs': [prbs], 'ul_prbs': [prbs]}}
+ goodput_tracking = {}  # {rnti: {'dl_bytes': int, 'ul_bytes': int, 'time': float}}
+ 
+ 
++def stats_payload_for_publish(sample, now, stale_after=2.0):
++    """Expire stopped MAC reports without presenting old BLER as live data."""
++    if sample is None:
++        return {
++            "msg_type": "ue_stats_report",
++            "timestamp": int(now * 1000),
++            "UE_stats": [],
++            "stats_status": "waiting",
++        }
++
++    age_ms = max(0, int(now * 1000) - sample["timestamp"])
++    if age_ms >= stale_after * 1000:
++        return {
++            "msg_type": "ue_stats_report",
++            "timestamp": int(now * 1000),
++            "UE_stats": [],
++            "stats_status": "stale",
++            "last_indication_timestamp": sample["timestamp"],
++            "data_age_ms": age_ms,
++        }
++
++    # Publication adds UE labels; copy each row so the callback's cached sample
++    # remains unchanged. Keep its measurement timestamp instead of refreshing it.
++    return {
++        **sample,
++        "UE_stats": [dict(ue) for ue in sample.get("UE_stats", [])],
++        "stats_status": "live",
++        "data_age_ms": age_ms,
++    }
++
++
+ class FlexRICStatsPublisher:
+     def __init__(self, port: int = 5555, interval: float = 0.5, rnti_imsi_map_file: str = None):
+         """
+@@ -77,6 +108,7 @@ class FlexRICStatsPublisher:
+         # Stats tracking
+         self.last_publish_time = 0
+         self.publish_count = 0
++        self.stats_status = None
+ 
+         # Control variables
+         self.running = False
+@@ -211,16 +243,19 @@ class FlexRICStatsPublisher:
+ 
+                     # Check if it's time to publish
+                     if (current_time - self.last_publish_time) >= self.interval:
+-                        if latest_ue_stats is not None:
+-                            self._publish_stats(latest_ue_stats)
+-                        else:
+-                            # No data yet, publish empty stats
+-                            empty_stats = {
+-                                "msg_type": "ue_stats_report",
+-                                "timestamp": int(time.time() * 1000),
+-                                "UE_stats": []
+-                            }
+-                            self._publish_stats(empty_stats)
++                        stats_data = stats_payload_for_publish(latest_ue_stats, current_time)
++                        status = stats_data["stats_status"]
++                        if status != self.stats_status:
++                            if status == "stale":
++                                logger.warning(
++                                    "MAC statistics stopped (last report %.1f s ago); "
++                                    "publishing empty UE list until fresh data arrives",
++                                    stats_data["data_age_ms"] / 1000,
++                                )
++                            elif status == "live":
++                                logger.info("Fresh MAC statistics received")
++                            self.stats_status = status
++                        self._publish_stats(stats_data)
+ 
+                         self.last_publish_time = current_time
+ 

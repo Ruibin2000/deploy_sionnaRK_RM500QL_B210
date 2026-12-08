@@ -1,0 +1,38 @@
+# Native B01 gNB CIR:5555 <- zero-added-noise relay:5556 <- GUI.
+paths:
+  fft_size: 1536
+  subcarrier_spacing: 30000
+  num_time_steps: 14
+  num_taps: 48
+  l_min: 0
+  l_max: 100
+  snr_offset_db: -50.0
+  min_update_delay_s: 0.5
+  samples_per_src: 100000
+  max_num_paths_per_src: 100000
+
+srk_demo:
+  channel_host: "127.0.0.1"
+  channel_port: 5556
+  stats_host: "127.0.0.1"
+  stats_port: 5558
+  stats_plotting_mode_i: 3
+  stats_to_plot: ["mcs", "bler", "goodput", "pusch_snr"]
+  stats_frequency_hz: 10
+  n_ues: 1
+  play_animations: false
+  cir_send_updates: false
+  cir_min_send_delay_s: 0.5
+  use_neural_receiver: false
+  show_gpu_utilization: false
+  # Applied with gui --with-noise; the default launcher holds added noise at0.
+  max_noise_std_db: -4
+
+rendering:
+  mode: 0
+  use_denoiser: false
+  default_resolution: [1920, 1010]
+
+radio_map:
+  cell_size: [0.25, 0.25]
+  log_samples_per_it: 6.0

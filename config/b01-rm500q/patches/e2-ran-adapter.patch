@@ -1,0 +1,49 @@
+--- a/executables/nr-softmodem.c
++++ b/executables/nr-softmodem.c
+@@ -474,9 +474,8 @@
+ 
+   printf("After RCconfig_NR_E2agent %s %s \n",oai_args.sm_dir, oai_args.ip  );
+ 
+-  fr_args_t args = {0};
+-  memcpy(args.ip, oai_args.ip, FR_IP_ADDRESS_LEN);
+-  memcpy(args.libs_dir, oai_args.sm_dir, FR_CONF_FILE_LEN);
++  fr_args_t args = {.ip = oai_args.ip};
++  snprintf(args.libs_dir, sizeof(args.libs_dir), "%s", oai_args.sm_dir);
+ 
+   sleep(1);
+   const gNB_RRC_INST* rrc = RC.nrrrc[0];
+--- a/openair2/E2AP/RAN_FUNCTION/CUSTOMIZED/ran_func_mac.c
++++ b/openair2/E2AP/RAN_FUNCTION/CUSTOMIZED/ran_func_mac.c
+@@ -35,6 +35,7 @@
+ 
+   mac->msg.tstamp = time_now_us();
+ 
++  NR_SCHED_LOCK(&RC.nrmac[mod_id]->sched_lock);
+   NR_UEs_t *UE_info = &RC.nrmac[mod_id]->UE_info;
+   size_t num_ues = 0;
+   UE_iterator(UE_info->connected_ue_list, ue) {
+@@ -73,8 +74,14 @@
+     rd->dl_aggr_retx_prb = UE->mac_stats.dl.total_rbs_retx;
+     rd->ul_aggr_retx_prb = UE->mac_stats.ul.total_rbs_retx;
+ 
+-    rd->dl_aggr_bytes_sdus = UE->mac_stats.dl.lc_bytes[3];
+-    rd->ul_aggr_bytes_sdus = UE->mac_stats.ul.lc_bytes[3];
++    // Observe real data-bearer RLC-to-MAC bytes, excluding SRBs and MAC padding.
++    // These counters may include RLC headers/retransmissions; they are not IP goodput.
++    rd->dl_aggr_bytes_sdus = 0;
++    rd->ul_aggr_bytes_sdus = 0;
++    for (size_t lc = 4; lc < sizeof(UE->mac_stats.dl.lc_bytes)/sizeof(UE->mac_stats.dl.lc_bytes[0]); ++lc) {
++      rd->dl_aggr_bytes_sdus += UE->mac_stats.dl.lc_bytes[lc];
++      rd->ul_aggr_bytes_sdus += UE->mac_stats.ul.lc_bytes[lc];
++    }
+ 
+     rd->dl_aggr_sdus = UE->mac_stats.dl.num_mac_sdu;
+     rd->ul_aggr_sdus = UE->mac_stats.ul.num_mac_sdu;
+@@ -109,6 +116,7 @@
+     ++i;
+   }
+ 
++  NR_SCHED_UNLOCK(&RC.nrmac[mod_id]->sched_lock);
+   return num_ues > 0;
+ }
+ 

@@ -1,0 +1,52 @@
+--- a/ldpc_cuda/src/nr_ldpc_cuda.c
++++ b/ldpc_cuda/src/nr_ldpc_cuda.c
+@@ -97,6 +97,15 @@
+                                     p_out, p_decParams->numMaxIter,
+                                     !p_decParams->check_crc); // additional syndrome check required?
+ 
++    // Evidence only: report the first completed call into the CUDA decoder.
++    static int evidence_reported = 0;
++    if (!__atomic_load_n(&evidence_reported, __ATOMIC_RELAXED) &&
++        !__atomic_exchange_n(&evidence_reported, 1, __ATOMIC_RELAXED)) {
++        printf("B01_EVIDENCE CUDA_LDPC completed BG=%u Z=%u Kprime=%u iterations=%u\n",
++               p_decParams->BG, p_decParams->Z, p_decParams->Kprime, num_iter);
++        fflush(stdout);
++    }
++
+     // verify reconstructed output using custom CRC check, if given
+     if (p_decParams->check_crc && num_iter < p_decParams->numMaxIter // note: now index of successful iteration
+      && !p_decParams->check_crc((uint8_t*)p_out, p_decParams->Kprime, p_decParams->crc_type)) {
+--- a/channel_emulation/cuda_emulator/src/chn_emu_cuda.cu
++++ b/channel_emulation/cuda_emulator/src/chn_emu_cuda.cu
+@@ -60,6 +60,13 @@
+ static float g_sigma_scaling = 0.0f; // Noise standard deviation scaling factor
+ static float g_sigma_max = 0.0f; // Maximum noise standard deviation
+ static int g_cir_entry_size_bytes = 0; // Size of each CIR entry in bytes
++
++// Diagnostic API: this library embeds the CUDA runtime statically.
++extern "C" int b01_chn_emu_cuda_runtime_version(void) {
++    int version = 0;
++    CHECK_CUDA(cudaRuntimeGetVersion(&version));
++    return version;
++}
+ 
+ extern "C" void chn_emu_cuda_set_sigma_scaling(float val) { g_sigma_scaling = val; }
+ extern "C" void chn_emu_cuda_set_sigma_max(float val) { g_sigma_max = val; }
+@@ -436,6 +443,17 @@
+ 
+     // Synchronize to ensure the cuBLAS operation is complete
+     CHECK_CUDA(cudaStreamSynchronize(cuda_stream));
++    // Evidence only: executed kernel, synchronized output, actual sample layout.
++    static int evidence_rx = 0, evidence_tx = 0;
++    int *evidence = strcmp(direction, "rx") == 0 ? &evidence_rx : &evidence_tx;
++    if (!__atomic_load_n(evidence, __ATOMIC_RELAXED) &&
++        !__atomic_exchange_n(evidence, 1, __ATOMIC_RELAXED)) {
++        printf("B01_EVIDENCE CUDA_CIR direction=%s slot_samples=%d frame_samples=%d first_symbol=%d other_symbols=%d taps=%d sigma=%g/%g\n",
++               direction, samples_per_slot, samples_per_frame, samples_first_symbol,
++               samples_other_symbols, g_num_taps, g_sigma_scaling, g_sigma_max);
++        fflush(stdout);
++    }
++
+ 
+ #ifdef PRINT_TIMES
+     clock_gettime( TIMESTAMP_CLOCK_SOURCE, &ts_cursor );

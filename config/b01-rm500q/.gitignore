@@ -1,0 +1,8 @@
+/secrets/
+/logs/
+/results/
+/__pycache__/
+/tools/__pycache__/
+/build/
+/local/
+/log.txt

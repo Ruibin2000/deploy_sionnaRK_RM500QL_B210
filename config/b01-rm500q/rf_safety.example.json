@@ -1,0 +1,17 @@
+{
+  "usrp_serial": "REPLACE_WITH_YOUR_B210_SERIAL",
+  "hardware_replacement_pending": false,
+  "two_40db_branches_confirmed": false,
+  "module_ant3_confirmed": false,
+  "radiation_allowed_by_user": false,
+  "regulatory_authorization_confirmed": false,
+  "limits_verified": false,
+  "gnb_max_output_dbm": null,
+  "ue_max_output_dbm": null,
+  "dl_min_loss_db": null,
+  "ul_min_loss_db": null,
+  "leak_min_loss_db": null,
+  "ue_max_input_dbm": null,
+  "b210_max_input_dbm": -15,
+  "minimum_margin_db": 3
+}

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Run the B01-aligned deployment from any working directory.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$repo"
+profile=config/b01-rm500q
+action=${1:-help}
+if (( $# )); then shift; fi
+case "$action" in
+  setup)
+    exec /usr/bin/python3 scripts/bootstrap.py "$@"
+    ;;
+  provision)
+    exec .venv/bin/python scripts/provision_core.py "$@"
+    ;;
+  start)
+    exec "$profile/run" start --stats --stage live-cir "$@"
+    ;;
+  gui)
+    exec "$profile/gui" --with-noise --send-cir "$@"
+    ;;
+  status|stop)
+    exec "$profile/run" "$action" "$@"
+    ;;
+  verify)
+    exec "$profile/run" verify --stats "$@"
+    ;;
+  cir-unit)
+    exec .venv/bin/python "$profile/tools/cir_control.py" unit "$@"
+    ;;
+  run)
+    exec "$profile/run" "$@"
+    ;;
+  help|-h|--help)
+    cat <<'HELP'
+Usage: scripts/rk <command> [options]
+
+  setup       Prepare a new Spark; use setup --help for stages.
+  provision   Initialize the new host's core using local SIM credentials.
+  start       Start gNB, core, E2 and Quectel UE (RX45/SNR25, live CIR).
+  gui         Start GUI with noise and automatic CIR updates.
+  status      Show the owned experiment's status.
+  verify      Verify the deployment and, if running, the live link.
+  cir-unit    Restore unit CIR with zero added noise; pause/close GUI first.
+  stop        Stop the owned experiment, preserving volumes and credentials.
+  run ...     Pass advanced commands to config/b01-rm500q/run unchanged.
+
+Run GUI in a separate desktop terminal. See 操作手册.md for manual iperf tests.
+HELP
+    ;;
+  *)
+    printf 'Unknown command: %s\nUse scripts/rk --help.\n' "$action" >&2
+    exit 2
+    ;;
+esac

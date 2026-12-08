@@ -1,0 +1,22 @@
+{
+  "sionna-rk": {
+    "url": "https://github.com/NVlabs/sionna-rk.git",
+    "commit": "37ef3311e9a6ccb5f1ecd4df2cba970917539a86",
+    "path": "references/sionna-rk"
+  },
+  "openairinterface5g": {
+    "url": "https://github.com/openairinterface/openairinterface5g.git",
+    "commit": "91e7030cf8adefce502f0701fb7aaa1d512379df",
+    "path": "references/oai-b01/repos/openairinterface5g"
+  },
+  "flexric": {
+    "url": "https://gitlab.eurecom.fr/mosaic5g/flexric.git",
+    "commit": "1f571c18b81deeb627ffce1102fea3f9da3f62a7",
+    "path": "references/flexric"
+  },
+  "oai-cn5g-fed": {
+    "url": "https://github.com/openairinterface/oai-cn5g-fed.git",
+    "commit": "3beb7e3582ada946f230bf4271673733eb1c4818",
+    "path": "references/oai-b01/repos/oai-cn5g"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "local_date": "2026-12-01",
+  "timezone": "America/New_York",
+  "scope": "30-second manual UL plus connection acceptance",
+  "reference_conditions": {
+    "actual_RX_gain_dB": 45,
+    "actual_TX_gain_dB": 69.75,
+    "PUSCH_target_SNR_dB": 25,
+    "CIR": "fixed unit tap",
+    "added_noise_std": 0,
+    "GUI_running": false
+  },
+  "connection": {
+    "ping_transmitted": 20,
+    "ping_received": 20
+  },
+  "manual_UL": {
+    "sender": {
+      "duration_s": 30,
+      "MiB": 90.6,
+      "Mbps": 25.3,
+      "TCP_retransmits": 0
+    },
+    "receiver": {
+      "duration_s": 30.12,
+      "MiB": 88,
+      "Mbps": 24.5
+    },
+    "completed": true
+  },
+  "E2_during_UL": {
+    "start_local": "2026-12-01T19:38:06.914000-05:00",
+    "end_local": "2026-12-01T19:38:37.114000-05:00",
+    "duration_s": 30.2,
+    "samples": 303,
+    "goodput_up": {
+      "mean": 25.4903,
+      "min": 2.2550730962251797,
+      "max": 30.492049494058712,
+      "last": 25.50715478535644
+    },
+    "mcs_up": {
+      "mean": 16.6436,
+      "min": 2,
+      "max": 19,
+      "last": 18
+    },
+    "bler_up": {
+      "mean": 0.0944,
+      "min": 0.00540000107139349,
+      "max": 0.18705913424491882,
+      "last": 0.07713731378316879
+    },
+    "pusch_snr_up": {
+      "mean": 33.3234,
+      "min": 24.5,
+      "max": 46.0,
+      "last": 28.5
+    },
+    "num_prbs_up": {
+      "mean": 104.967,
+      "min": 0,
+      "max": 106,
+      "last": 0
+    }
+  },
+  "requested_GUI_workflow": {
+    "arguments": [
+      "--with-noise",
+      "--send-cir"
+    ],
+    "continuous_noisy_CIR": true,
+    "throughput_acceptance": "pending"
+  },
+  "limits": [
+    "30-second throughput does not establish long-term stability.",
+    "Sustained-load UHD timing recurrence and RRC reestablishment occurred in earlier runs.",
+    "Reported loaded PUSCH SNR exceeded the configured25dB target; power-control tracking remains to be checked.",
+    "No controlled CPU/CUDA decoder-equivalence conclusion is established."
+  ]
+}

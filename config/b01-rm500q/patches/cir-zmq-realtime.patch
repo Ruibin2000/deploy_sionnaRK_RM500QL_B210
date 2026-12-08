@@ -1,0 +1,178 @@
+--- a/plugins/channel_emulation/zmq_loader/src/cir_zmq.c
++++ b/plugins/channel_emulation/zmq_loader/src/cir_zmq.c
+@@ -44,6 +44,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <errno.h>
++#include <math.h>
+ #include <pthread.h>
+ #include <time.h>
+ #include <cjson/cJSON.h>
+@@ -93,7 +94,42 @@
+ static size_t packed_total_bytes = 0;
+ static uint8_t *packed_cir_out = NULL;
+ 
+-static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++static pthread_mutex_t mutex;
++static pthread_once_t mutex_once = PTHREAD_ONCE_INIT;
++static pthread_once_t snapshot_once = PTHREAD_ONCE_INIT;
++static pthread_key_t snapshot_key;
++static int mutex_status = 0;
++static int snapshot_status = 0;
++
++struct thread_snapshot { size_t capacity; uint8_t bytes[]; };
++
++static void init_realtime_mutex(void) {
++    pthread_mutexattr_t attr;
++    mutex_status = pthread_mutexattr_init(&attr);
++    if (mutex_status) return;
++    mutex_status = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
++    if (!mutex_status) mutex_status = pthread_mutex_init(&mutex, &attr);
++    pthread_mutexattr_destroy(&attr);
++}
++
++static void init_snapshot_key(void) {
++    snapshot_status = pthread_key_create(&snapshot_key, free);
++}
++
++static uint8_t *thread_packed_buffer(void) {
++    pthread_once(&snapshot_once, init_snapshot_key);
++    if (snapshot_status) return NULL;
++    struct thread_snapshot *snapshot = pthread_getspecific(snapshot_key);
++    if (!snapshot || snapshot->capacity < packed_total_bytes) {
++        struct thread_snapshot *fresh = calloc(1, sizeof(*fresh) + packed_total_bytes);
++        if (!fresh) return NULL;
++        fresh->capacity = packed_total_bytes;
++        if (pthread_setspecific(snapshot_key, fresh)) { free(fresh); return NULL; }
++        free(snapshot);
++        snapshot = fresh;
++    }
++    return snapshot->bytes;
++}
+ 
+ /* ------------------------------------------------------------------ */
+ /*  Helpers                                                           */
+@@ -202,46 +238,52 @@
+         return -1;
+     }
+ 
+-    // Parse all values under mutex
++    // Parse and validate into private staging memory in linear time. JSON
++    // traversal and allocation must never hold the radio threads' mutex.
++    float *new_norms = malloc(norms_len * sizeof(*new_norms));
++    float *new_taps = malloc(taps_len * sizeof(*new_taps));
++    uint16_t *new_indices = malloc(tap_indices_len * sizeof(*new_indices));
++    const char *error = "Invalid or non-finite CIR numeric value";
++    if (!new_norms || !new_taps || !new_indices) {
++        error = "CIR staging allocation failed";
++        goto rejected;
++    }
++    size_t i = 0;
++    cJSON *item = NULL;
++    cJSON_ArrayForEach(item, norms_data) {
++        if (!cJSON_IsNumber(item) || !isfinite((float)item->valuedouble) || item->valuedouble < 0) goto rejected;
++        new_norms[i++] = (float)item->valuedouble;
++    }
++    i = 0;
++    cJSON_ArrayForEach(item, taps_data) {
++        if (!cJSON_IsNumber(item) || !isfinite((float)item->valuedouble)) goto rejected;
++        new_taps[i++] = (float)item->valuedouble;
++    }
++    i = 0;
++    cJSON_ArrayForEach(item, tap_indices_data) {
++        if (!cJSON_IsNumber(item) || !isfinite(item->valuedouble) || item->valuedouble < 0
++            || item->valuedouble > UINT16_MAX || item->valuedouble != (uint16_t)item->valuedouble) goto rejected;
++        new_indices[i++] = (uint16_t)item->valuedouble;
++    }
++    if (!isfinite((float)sigma_scaling_data->valuedouble) || !isfinite((float)sigma_max_data->valuedouble)) goto rejected;
++
++    // Publish one complete CIR; PI bounds priority inversion on this short copy.
+     pthread_mutex_lock(&mutex);
++    memcpy(norms_array, new_norms, norms_len * sizeof(*new_norms));
++    memcpy(taps_array, new_taps, taps_len * sizeof(*new_taps));
++    memcpy(tap_indices_array, new_indices, tap_indices_len * sizeof(*new_indices));
+     sigma_scaling_val = (float)sigma_scaling_data->valuedouble;
+     sigma_max_val = (float)sigma_max_data->valuedouble;
+-
+-    for (int i = 0; i < recv_norms_len; i++) {
+-        cJSON *item = cJSON_GetArrayItem(norms_data, i);
+-        if (!cJSON_IsNumber(item)) {
+-            pthread_mutex_unlock(&mutex);
+-            char details[256];
+-            snprintf(details, sizeof(details), "Invalid norm value at index %d", i);
+-            send_error_response("Invalid norm value", details);
+-            return -1;
+-        }
+-        norms_array[i] = (float)item->valuedouble;
+-    }
+-    for (int i = 0; i < recv_taps_len; i++) {
+-        cJSON *item = cJSON_GetArrayItem(taps_data, i);
+-        if (!cJSON_IsNumber(item)) {
+-            pthread_mutex_unlock(&mutex);
+-            char details[256];
+-            snprintf(details, sizeof(details), "Invalid tap value at index %d", i);
+-            send_error_response("Invalid tap value", details);
+-            return -1;
+-        }
+-        taps_array[i] = (float)item->valuedouble;
+-    }
+-    for (int i = 0; i < recv_indices_len; i++) {
+-        cJSON *item = cJSON_GetArrayItem(tap_indices_data, i);
+-        if (!cJSON_IsNumber(item)) {
+-            pthread_mutex_unlock(&mutex);
+-            char details[256];
+-            snprintf(details, sizeof(details), "Invalid tap index value at index %d", i);
+-            send_error_response("Invalid tap index value", details);
+-            return -1;
+-        }
+-        tap_indices_array[i] = (uint16_t)item->valuedouble;
+-    }
+     pthread_mutex_unlock(&mutex);
+-
++    free(new_norms); free(new_taps); free(new_indices);
++    goto acknowledged;
++
++rejected:
++    free(new_norms); free(new_taps); free(new_indices);
++    send_error_response("Invalid CIR update", error);
++    return -1;
++
++acknowledged:;
+     // Send acknowledgment
+     cJSON *response = cJSON_CreateObject();
+     cJSON_AddStringToObject(response, "msg_type", "cir_ack");
+@@ -310,6 +352,9 @@
+                      float subcarrier_spacing_param,
+                      float frequency_param) {
+ 
++    pthread_once(&mutex_once, init_realtime_mutex);
++    if (mutex_status) return -1;
++
+     // Store configuration parameters
+     num_taps = num_taps_param;
+     num_symbols = num_ofdm_symbols_per_slot;
+@@ -485,12 +530,14 @@
+ 
+ const void* cir_zmq_read(void) {
+     if (!packed_cir_out) return NULL;
++    uint8_t *snapshot = thread_packed_buffer();
++    if (!snapshot) return NULL;
+ 
+     pthread_mutex_lock(&mutex);
+ 
+     // Pack internal arrays into the per-symbol binary layout
+     for (int s = 0; s < num_symbols; s++) {
+-        uint8_t *entry = packed_cir_out + (size_t)s * cir_entry_size_bytes;
++        uint8_t *entry = snapshot + (size_t)s * cir_entry_size_bytes;
+ 
+         // norm (float)
+         float norm = norms_array[s];
+@@ -509,7 +556,7 @@
+     }
+ 
+     pthread_mutex_unlock(&mutex);
+-    return (const void *)packed_cir_out;
++    return (const void *)snapshot;
+ }
+ 
+ void* cir_zmq_run(void *arg) {

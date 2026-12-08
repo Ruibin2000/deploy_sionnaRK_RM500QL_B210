@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-08T19:54:21.540797+00:00",
+  "existing_unit_tests_passed": 19,
+  "plugin_source_reconstruction": "passed",
+  "host_prerequisites": "passed",
+  "GUI_noise_auto_send_dry_run": "passed",
+  "native_CIR_snapshot_regression": "passed",
+  "RF_started": false,
+  "second_Spark_tested": false,
+  "workspace_portability_tests_passed": 5,
+  "E2_source_adapter_reconstruction": "passed",
+  "Native_B01_frozen_files_unchanged": 17,
+  "ELF_dependencies": "no missing libraries",
+  "publication_scan": "111 files; no actual private credential values or token patterns found"
+}

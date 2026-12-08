@@ -1,0 +1,5 @@
+{
+  "source": "scripts/b210_cir_relay.py",
+  "source_sha256": "7f528486d9b0c6c5536a6c6475f70c909a492aff722ed1c0474f570be0c71eec",
+  "change": "Only descriptive CP threshold/metric label adjusted from36 to108. Same existing zero-noise forwarding; CIR taps/norms/indices unchanged."
+}

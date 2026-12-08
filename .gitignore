@@ -1,0 +1,16 @@
+/.venv/
+/references/
+/local/
+/repository-backups/
+/sionna-rk/
+**/__pycache__/
+*.pyc
+*.log
+*.private.*
+**/secrets/
+**/build/
+**/logs/
+**/results/
+**/validation/
+config/b01-rm500q/local/
+config/b01-rm500q/log.txt

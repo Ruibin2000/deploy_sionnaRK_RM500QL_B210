@@ -1,0 +1,41 @@
+--- a/src/xApp/swig/swig_wrapper.h
++++ b/src/xApp/swig/swig_wrapper.h
+@@ -25,7 +25,8 @@
+   std::vector<ran_function_t> ran_func;
+ };
+ 
+-void init(void); 
++void init(void);
++void init_with_config(char const* config, char const* libraries); 
+ 
+ void xapp_wait(void);
+ 
+--- a/src/xApp/swig/swig_wrapper.cpp
++++ b/src/xApp/swig/swig_wrapper.cpp
+@@ -54,6 +54,16 @@
+ 
+   initialized = true; 
+ 
++  init_xapp_api(&args);
++}
++
++void init_with_config(char const* config, char const* libraries)
++{
++  assert(initialized == false && "Already initialized!");
++  char* argv[] = {const_cast<char*>("b01-stats-xapp"), const_cast<char*>("-c"),
++                  const_cast<char*>(config), const_cast<char*>("-p"), const_cast<char*>(libraries)};
++  fr_args_t args = init_fr_args(5, argv);
++  initialized = true;
+   init_xapp_api(&args);
+ }
+ 
+--- a/src/xApp/swig/swig_wrapper.i
++++ b/src/xApp/swig/swig_wrapper.i
+@@ -114,6 +114,7 @@
+ %array_class(uint32_t, del_dl_array);
+ %array_class(uint32_t, del_ul_array);
+ 
++%include "../../lib/3gpp/ie/e2ap_gnb_id.h"
+ %include "swig_wrapper.h"
+ %include "../../util/byte_array.h"
+ 

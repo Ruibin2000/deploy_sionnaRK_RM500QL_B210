@@ -1,0 +1,6 @@
+# Overlay only for the existing frozen B01 Compose definition. The lifecycle
+# uses docker start on verified existing containers and never initializes SQL.
+name: oai-b210-rm500q
+services:
+  oai-amf:
+    restart: "no"
