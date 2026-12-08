@@ -1,22 +1,22 @@
-# B01 + RK 实时调优与 GUI MPS
+# B01 and RK realtime tuning and GUI MPS
 
-2026-12-01，America/New_York。本次在独立profile中合并RK实时运行策略。冻结B01、原始E2配置和已验收的binary/库均保留；状态以 `run status` 为准。
+December 1, 2026, America/New_York. RK runtime strategies were integrated into a separate profile. Frozen B01, the original E2 configuration, and accepted binaries/libraries were retained. Use `run status` for the actual runtime state.
 
-## 启动与停止
+## Start and stop
 
 ```bash
 cd /home/nyu/Sionna_RK_workspace
 config/b01-rm500q/run start --stats --stage live-cir --count 20
 ```
 
-在同一用户的桌面终端启动GUI：
+Start the GUI in a desktop terminal under the same user:
 
 ```bash
 cd /home/nyu/Sionna_RK_workspace
 config/b01-rm500q/gui
 ```
 
-`--stats`现在默认使用固定工作基线 `gnb.rt.rx45.snr25.conf`（实际RX45dB、PUSCH目标25dB）：先启动并验证本profile的MPS，再启动gNB和E2 xApp。GUI入口核对实际gNB PID已连接该MPS，GUI初始化后再次核对自身成员身份。原 `gnb.rt.conf`（RX58/目标15dB）仍保留作对照。日常GUI使用 `--with-noise --send-cir`；固定清单和单位CIR验收见 `config/b01-rm500q/baselines/RK-RX45-SNR25-20261201/`。不要对这套native流程使用旧root/Docker MPS启动脚本。
+`--stats` defaults to `gnb.rt.rx45.snr25.conf`, with actual RX45 dB and PUSCH target25 dB. It starts/verifies this profile's MPS before starting the gNB and E2 xApp. The GUI launcher verifies the actual gNB PID's MPS membership, then checks its own membership after initialization. Original `gnb.rt.conf`, RX58/target15 dB, remains a reference. The normal GUI command adds `--with-noise --send-cir`. The frozen radio manifest and unit-CIR acceptance are in `config/b01-rm500q/baselines/RK-RX45-SNR25-20261201/`. Do not use the legacy root/Docker MPS launchers for this native workflow.
 
 ```bash
 config/b01-rm500q/run verify
@@ -24,71 +24,71 @@ python3 config/b01-rm500q/tools/mps_runtime.py status
 config/b01-rm500q/run stop
 ```
 
-停止会先关闭本profile记录的GUI/中继，再停止gNB、RIC/xApp及专用MPS，最后停止复用core；数据库卷保留。MPS有客户端时拒绝直接quit。普通管理命令按进程记录选择实际配置。
+Stop closes the profile's recorded GUI/relay, then gNB, RIC/xApp, and private MPS, followed by the reused core. Database volumes remain. MPS refuses a direct quit while clients are present. Management commands select the actual configuration from process records.
 
-## 合并的运行策略
+## Integrated runtime strategies
 
-| 项目 | 当前设置 |
-|---|---|
-| TX准备时序 | `sl_ahead=8`，30kHz SCS下4ms |
-| UE响应时序 | `min_rxtxtime=8` |
-| L1 RX/TX | CPU5 / CPU6，沿用OAI实时优先级 |
-| RU/USRP同步TX路径 | CPU7 |
-| RU OFDM workers | CPU8、9 |
-| PHY处理池 | CPU15–19，共5个worker |
-| gNB默认/辅助线程 | CPU13、14；显式L1/RU/worker绑核覆盖默认mask |
-| 专用MPS controller/server线程 | CPU0–4，避免与RAN实时核和GUI争用 |
-| GUI及其计算子线程 | CPU10–12，普通调度 |
-| GPU共享 | 同UID专用MPS；gNB上限80%，GUI上限20%；GUI使用Below Normal客户端优先级 |
-| GUI负载 | 显示采用栅格化、20FPS、关闭OptiX去噪；CIR继续使用GPU射线追踪，100000 samples/src，最多每0.5秒更新 |
+| Item | Setting |
+| --- | --- |
+| TX preparation | `sl_ahead=8`, equivalent to 4 ms at 30 kHz SCS |
+| UE response timing | `min_rxtxtime=8` |
+| L1 RX/TX | CPU5 / CPU6, retaining OAI realtime priority |
+| RU/USRP synchronous TX path | CPU7 |
+| RU OFDM workers | CPUs8 and 9 |
+| PHY pool | CPUs15-19, five workers |
+| gNB default/auxiliary threads | CPUs13/14; explicit L1/RU/worker affinities override the default mask |
+| Private MPS controller/server threads | CPUs0-4, separate from RAN realtime cores and GUI |
+| GUI and computation threads | CPUs10-12, normal scheduling |
+| GPU sharing | Same-UID private MPS; gNB cap80%, GUI cap20%; GUI client priority Below Normal |
+| GUI load | Rasterized display,20 FPS, OptiX denoising off; GPU ray tracing for CIR,100000 samples/source, at most one update per0.5 seconds |
 
-MPS百分比是客户端资源上限，优先级是驱动调度提示，并非硬实时预留保证。NVIDIA说明见 [环境变量](https://docs.nvidia.com/deploy/mps/latest/appendix-environment-variables.html)。
+MPS percentages are client resource caps and priority is a driver scheduling hint, not a hard realtime resource reservation. See NVIDIA's [environment-variable documentation](https://docs.nvidia.com/deploy/mps/latest/appendix-environment-variables.html).
 
-本机CPU拓扑启动前核对：RAN所用CPU为高容量核；GUI使用独立核。没有修改系统CPU governor、IRQ affinity、内核或全局调度配置。专用管道为 `/tmp/rk-b01-mps-1000`，0700；日志在profile私有 `logs/mps/`。只清理有PID/启动时间/UID记录且已退出的本profile旧端点。
+Startup checks local CPU topology: RAN CPUs must be higher-capacity cores and GUI CPUs separate. CPU governor, IRQ affinity, kernel, and global scheduler settings were unchanged. The private pipe is `/tmp/rk-b01-mps-1000`, mode 0700; profile-private logs are in `logs/mps/`. Cleanup targets only stale endpoints belonging to recorded profile processes whose PID/start-time/UID identities have exited.
 
-旧版 `--reorder-thread-disable` 不属于此OAI v2.4接口，未照搬。旧TX-writer可选补丁及旧24PRB timing-driver未加载；当前使用冻结USRP源码的同步TX路径，位于已固定的RU CPU7。
+Legacy `--reorder-thread-disable` is not part of this OAI v2.4 interface and was not copied. The optional old TX-writer patch and 24PRB timing driver are not loaded. The current synchronous TX path uses frozen USRP source on RU CPU7.
 
-## 保留的B01条件
+## Retained B01 conditions
 
-仍为OAI v2.4.0、stock UHD4.6和原九服务core。3.600GHz/n78/40MHz/106PRB、FFT1536、46.08MS/s、`-E --continuous-tx`、TX69.75、internal clock/time和原物理连接保持原设置。初始时序验收使用RX58/目标15dB，后续用户固定的工作基线为RX45/目标25dB；历史对照保留。没有复制旧24PRB配置的频率、PRACH、功率或DNN。
+OAI v2.4.0, stock UHD4.6, and the original nine-service core remain. The setup retains 3.600 GHz, n78,40 MHz,106 PRBs, FFT1536,46.08 MS/s, `-E --continuous-tx`, TX69.75, internal clock/time, and original physical connections. Initial timing acceptance used RX58/target15 dB; the later fixed operating point uses RX45/target25 dB. Historical references remain. Legacy24PRB frequency, PRACH, power, and DNN settings were not copied.
 
-`gnb.rt.conf`由 `gnb.e2.conf` 加六项明确时序/绑核设置生成；启动时按 `tools/realtime_profile.py` 的白名单精确校验。`gnb.conf`仍与冻结B01逐字一致，`gnb.e2.conf`仍受原E2软件锁保护。native executable及CUDA插件继续复用原受锁定文件。`build/ran-rt`只替换CPU侧 `libcir_zmq.so`，其余库与原E2构建逐字一致；hash见 `rt-software.lock.json`。启动参数显式指定插件与CIR loader路径，运行时再次核对maps，避免软链接executable默认加载旧目录。
+`gnb.rt.conf` is generated from `gnb.e2.conf` using six explicit timing/affinity additions and checked against the whitelist in `tools/realtime_profile.py`. `gnb.conf` remains byte-identical to frozen B01; E2 software locks protect `gnb.e2.conf`. The native executable and CUDA plugins remain locked artifacts. `build/ran-rt` replaces only CPU-side `libcir_zmq.so`; other libraries match the original E2 build byte for byte, as recorded by `rt-software.lock.json`. Explicit plugin/CIR-loader paths and runtime map checks prevent the symlinked executable from silently loading the old directory. The later workspace relocation changed runtime search paths and is recorded separately.
 
-独立重建入口为 `python3 config/b01-rm500q/tools/build_rt_loader.py`；输出目录存在时拒绝覆盖。它对原E2的CIR loader应用 `patches/cir-zmq-realtime.patch`，使用缓存编译参数重建一个CPU库。修复包括：在锁外线性解析并完整验证JSON，用短临界区整体发布CIR，使用优先级继承mutex，并为RX/TX读取线程分别保留快照。无效更新保留整个上一份CIR。原实现逐个索引cJSON链表、在公共mutex内解析，且返回可被另一读线程覆盖的公共缓冲区。离线测试验证并发快照隔离、拒绝无效更新、真实GUI客户端ACK及48-tap单位CIR的CUDA位精确结果。GPU pinned-memory试验未改善硬件时序，已撤出当前构建。
+The independent rebuild entry point is `python3 config/b01-rm500q/tools/build_rt_loader.py`; it refuses an existing output directory. It applies `patches/cir-zmq-realtime.patch` to the original E2 CIR loader and rebuilds one CPU library with cached compiler arguments. The fix parses and fully validates JSON in linear time outside the lock, publishes the whole CIR in a short critical section with a priority-inheritance mutex, and retains separate RX/TX reader snapshots. Invalid updates preserve the entire prior CIR. The original implementation indexed cJSON linked lists repeatedly, parsed under a shared mutex, and returned a shared buffer another reader could overwrite. Offline tests checked concurrent snapshot isolation, invalid-update rejection, real GUI-client ACKs, and bit-exact CUDA results for a48-tap unit CIR. A GPU pinned-memory experiment did not improve hardware timing and was removed from the active build.
 
-## GUI与统计修复
+## GUI and statistics fixes
 
-- 删除原强制no-MPS的GUI环境；gNB和GUI必须属于同一专用MPS server。
-- MPS服务线程与gNB辅助线程分别隔离，保留L1/RU/worker的RR97和指定核。
-- 修复初始暂停场景的CIR重建可能被节流跳过的问题：启动时补做一次真实计算，仍默认不发送CIR、不播放动画。
-- 统计按真实RNTI分组，避免重接入期间多个RNTI都叫 `UE 0` 而混入同一条曲线。
-- 小统计面板、断流空坐标轴与等待提示继续保留；轴标BLER明确为MAC滤波值。
-- GUI控制区明确提示“normalized taps / added noise fixed to0”。默认启动使用单位功率taps和零附加噪声；后续新增 `gui --with-noise --send-cir`，使GUI噪声参数透传并自动发送CIR，详见GUI命令文档。E2显示的是gNB上行PUSCH调度侧SNR，不能当作UE下行SINR或期望它与路径增益单调对应。
+- Remove the forced no-MPS GUI environment; gNB and GUI must share one private MPS server.
+- Separate MPS service and gNB auxiliary threads, retaining L1/RU/worker RR97 and assigned CPUs.
+- Fix a paused initial scene whose CIR rebuild could be skipped by throttling: compute once at startup, while default CIR sending/playback remains paused.
+- Group statistics by actual RNTI so reattachments do not merge multiple contexts labeled `UE 0` into one curve.
+- Retain compact panels, empty axes, and waiting status during interruptions. BLER axis labels explicitly identify MAC-filtered values.
+- Clearly label normalized taps and added-noise behavior. Default GUI mode uses unit-power taps and zero added noise; later `gui --with-noise --send-cir` support forwards GUI noise and starts updates automatically. E2 reports gNB UL PUSCH scheduler-side SNR, not UE DL SINR, and need not track path gain monotonically.
 
-## 验证与证据
+## Validation and evidence
 
-初始调优通过20/20无线ping和实际MPS成员检查；第一轮真实GUI/CIR运行70/70 ping、69/69 CIR ACK，但仍有5个underflow和1221个late标记，因此未记作时序通过。进一步隔离MPS和gNB辅助线程后，单独打开GUI达到70/70 ping、无新增UHD报错；此轮无CIR发送，未用它冒充动态CIR验收。后续真实发送仍失败，pinned-memory试验也未改善时序，未作为最终构建。
+Initial tuning passed 20/20 radio pings and actual MPS membership checks. The first real GUI/CIR run passed 70/70 pings and 69/69 CIR ACKs but recorded five underflows and 1221 late markers, so timing acceptance failed. Further separation of MPS and gNB auxiliary threads gave70/70 pings without new UHD errors for GUI display alone. That run sent no CIR and was not counted as dynamic-CIR acceptance. Later actual sending still failed; the pinned-memory trial also failed to improve timing and was not retained.
 
-修复CIR loader后，2026-12-01 21:06:04–21:06:54 UTC的真实GUI动态CIR测试通过：45秒GUI运行、69/69 CIR ACK、70/70无线ping，新增UHD late/underflow、RX overflow及UL failure均为0。实际MPS server同时包含gNB和GUI PID，GUI运行于CPU10–12。随后 `run verify` 再次通过实际RF读回、库映射、新鲜E2统计和3/3无线ping。结果位于 `validation/rt-mps/`。验证结束后关闭GUI并恢复单位CIR；gNB/core/UE/MPS保持在线。
+After the CIR-loader fix, the real dynamic-CIR test at 21:06:04-21:06:54 UTC on December 1, 2026 passed:45 seconds of GUI operation,69/69 CIR ACKs,70/70 radio pings, and zero new UHD late/underflow, RX overflow, or UL failure events. The actual MPS server held both gNB and GUI PIDs; the GUI ran on CPUs10-12. Subsequent `run verify` passed RF readbacks, library maps, fresh E2 statistics, and 3/3 radio pings. Results are in local `validation/rt-mps/`. The validation GUI was then closed and unit CIR restored; gNB/core/UE/MPS remained online at that test endpoint.
 
-UL首传BLER偏高尚未解决。历史原生B01 CPU和迁移CPU路径较低，而单独CUDA LDPC、尚无GUI/CIR时已出现较高重传比例；当前修复后的单位CIR运行仍能看到高MAC BLER。现有证据只定位到CUDA路径相关差异，尚不能断定GPU解码算法、接口或实时处理中的具体原因。此次不调整RX gain、噪声或统计值来掩盖问题。GUI PUSCH SNR不能替代解码SINR，ping成功也不能证明首传性能正常。
+High UL first-transmission BLER remained unresolved. Historical native B01 CPU and migrated CPU paths were lower, while CUDA LDPC alone already showed higher retransmission ratios without GUI/CIR. High MAC BLER was still visible with the corrected unit-CIR path. Evidence narrows the difference to the CUDA path but does not establish whether the cause is the decoder algorithm, interface, or realtime processing. This timing investigation did not adjust RX gain, noise, or displayed statistics to mask the issue. GUI PUSCH SNR is not decoder SINR, and successful pings do not establish normal first-transmission performance.
 
-验证脚本 `tools/verify_mps_gui.py` 会实际打开GUI、开启射线CIR更新并执行无线ping，必须同时满足真实CIR ACK、共同MPS成员身份、无新增UHD标记/overflow/UL failure才通过；结束后关闭验证GUI并恢复单位CIR。它只用于明确的硬件验证，不会由普通GUI启动自动执行。
+`tools/verify_mps_gui.py` opens a real GUI, enables ray-traced CIR updates, and sends radio pings. Passing requires actual CIR ACKs, common MPS membership, and no new UHD markers/overflow/UL failure. It closes its validation GUI and restores unit CIR afterward. It is an explicit hardware-validation tool and is not run automatically by normal GUI startup.
 
-## 回滚与UL流量
+## Rollback and UL traffic
 
-完整 `run stop` 后，可以使用原已验收的 `run start --stage unit-cir --count 20`；它使用原binary/文件单位CIR。需要保留E2、恢复原B01时序时使用 `run start --stats --baseline-timing --stage unit-cir --count 20`；该对照路径不启动GUI。`--stats --legacy-cir-loader`用于保留新的时序/MPS而切回原CIR loader做诊断对照。
+After `run stop`, the original accepted `run start --stage unit-cir --count 20` uses the original binary/file CIR path. To retain E2 with original B01 timing, use `run start --stats --baseline-timing --stage unit-cir --count 20`; that reference does not start a GUI. `--stats --legacy-cir-loader` retains newer timing/MPS while selecting the original CIR loader for diagnosis.
 
-UE地址可能在重连接后改变，UL iperf应读取本次地址：
+Read the current UE address after every reconnection:
 
 ```bash
-# 一个终端保持服务端运行：
+# Keep the server running in one terminal.
 docker exec -it oai-b210-rm500q-oai-ext-dn-1 iperf3 -s -p 5203
 
-# 另一个终端，位于仓库根目录：
+# Separate terminal at the workspace root.
 UE_IP=$(python3 -c 'import json; print(json.load(open("config/b01-rm500q/secrets/qmi-session.json"))["address"].split("/")[0])')
 ip route get 192.168.79.135 from "$UE_IP"
 iperf3 -c 192.168.79.135 -p 5203 -B "$UE_IP" -t 30 -i 1
 ```
 
-路由应为本次modem接口；GUI DRB速率与iperf应用层吞吐统计口径不同。
+The route must use the current modem interface. GUI DRB rate and iperf application throughput measure different layers.

@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from baseline import ROOT, save, stamp
-from workspace_paths import load_lock
+from workspace_paths import load_lock, python_executable
 
 RK = ROOT.parents[1]
 RIC = ROOT/'build/e2-install/bin/nearRT-RIC'
@@ -73,7 +73,7 @@ def ric_start():
 
 def xapp_start():
     verify_lock()
-    row = spawn('xapp', [str(RK/'.venv/bin/python'), '-u', str(ROOT/'tools/stats_xapp.py')], dict(os.environ, PYTHONUNBUFFERED='1'))
+    row = spawn('xapp', [str(python_executable()), '-u', str(ROOT/'tools/stats_xapp.py')], dict(os.environ, PYTHONUNBUFFERED='1'))
     for _ in range(150):
         if 'xapp' not in state():
             raise ValueError('Owned xApp exited; inspect '+row['log'])

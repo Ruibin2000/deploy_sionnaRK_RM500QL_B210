@@ -1,6 +1,7 @@
 """Portable workspace checks without Docker, CUDA, modem access, or RF."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import stat
@@ -83,6 +84,51 @@ import realtime_profile
 realtime_profile.verify_working_baseline()
 """
             self.child(root,code)
+
+    def test_selected_environment_retains_venv_interpreter_path(self):
+        sys.path.insert(0,str(ROOT/'config/b01-rm500q/tools'))
+        import workspace_paths
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);env=root/'.venvs/selected';(env/'bin').mkdir(parents=True)
+            (env/'bin/python').symlink_to(sys.executable)
+            with patch.object(workspace_paths,'WORKSPACE',root),patch.dict(os.environ,{'RK_VENV':'.venvs/selected'}):
+                self.assertEqual(workspace_paths.python_executable(),env/'bin/python')
+                self.assertNotEqual(str(workspace_paths.python_executable()),str(Path(sys.executable).resolve()))
+
+    def test_gui_launcher_uses_explicit_environment_with_spaces(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env=Path(temp)/'selected env';(env/'bin').mkdir(parents=True)
+            python=env/'bin/python'
+            python.write_text('#!/usr/bin/env python3\nimport json,sys\nprint(json.dumps(sys.argv[1:]))\n')
+            python.chmod(0o755)
+            result=subprocess.check_output([str(ROOT/'config/b01-rm500q/gui'),'--dry-run'],
+                env=dict(os.environ,RK_VENV=str(env)),text=True)
+            arguments=json.loads(result)
+            self.assertEqual(Path(arguments[0]),ROOT/'config/b01-rm500q/tools/start_gui.py')
+            self.assertEqual(arguments[1:],['--dry-run'])
+
+    def test_e2_xapp_uses_the_selected_python(self):
+        sys.path.insert(0,str(ROOT/'config/b01-rm500q/tools'))
+        import e2_services
+        with tempfile.TemporaryDirectory() as temp:
+            env=Path(temp);(env/'bin').mkdir();(env/'bin/python').symlink_to(sys.executable)
+            log=env/'xapp.log';log.write_text('B01_STATS subscribed real MAC E2 node')
+            with patch.dict(os.environ,{'RK_VENV':str(env)}),patch.object(e2_services,'verify_lock'), \
+                 patch.object(e2_services,'spawn',return_value={'log':str(log)}) as spawn, \
+                 patch.object(e2_services,'state',return_value={'xapp':{}}),patch.object(e2_services.time,'sleep'):
+                e2_services.xapp_start()
+            self.assertEqual(spawn.call_args.args[1][0],str(env/'bin/python'))
+
+    def test_realtime_validator_distinguishes_forwarded_noise_modes(self):
+        sys.path.insert(0,str(ROOT/'config/b01-rm500q/tools'))
+        from verify_mps_gui import noise_parameters_match
+        def event(scale,cap):
+            return {'event':'request','message':{'msg_type':'cir','sigma_scaling':scale,'sigma_max':cap}}
+        self.assertTrue(noise_parameters_match([event(0,0)],False))
+        self.assertFalse(noise_parameters_match([event(0,0)],True))
+        self.assertTrue(noise_parameters_match([event(316.2,0.398)],True))
+        self.assertFalse(noise_parameters_match([event(316.2,0.398)],False))
+        self.assertFalse(noise_parameters_match([],True))
 
 
 if __name__=='__main__':unittest.main()

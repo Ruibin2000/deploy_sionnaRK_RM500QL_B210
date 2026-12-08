@@ -1,25 +1,27 @@
-# B01 profile：启动 gNB / Quectel / GUI CIR
+# B01 profile gNB Quectel and GUI CIR commands
 
-当前固定工作基线是 **RK-RX45-SNR25-20261201**，实际RX45dB、PUSCH目标25dB；日常流程使用带噪声GUI并自动发送CIR。在线状态以 `run status` 为准。`--stats`默认采用该工作点、RK时序、CPU隔离和专用MPS，完整说明见 [B01_realtime_MPS.md](B01_realtime_MPS.md)。原E2统计验收见 [B01_xapp_stats.md](B01_xapp_stats.md)。
+The fixed radio baseline is **RK-RX45-SNR25-20261201**, with actual RX gain 45 dB and PUSCH target 25 dB. The normal workflow uses a noisy GUI with automatic CIR updates. Check `run status` for the actual runtime state. `--stats` defaults to this operating point, RK timing, CPU placement, and private MPS. See [B01_realtime_MPS.md](B01_realtime_MPS.md) and the original E2 acceptance in [B01_xapp_stats.md](B01_xapp_stats.md).
 
-所有终端先进入：
+On the original machine, start each terminal in:
 
 ```bash
 cd /home/nyu/Sionna_RK_workspace
 ```
 
-## 1. 启动 core 和可接收 GUI CIR 的 gNB
+On another machine, use the root of your deployment checkout instead.
+
+## 1. Start the core and a gNB that accepts GUI CIR
 
 ```bash
 config/b01-rm500q/run core-start --stats
 config/b01-rm500q/run gnb-start --stats --stage live-cir --rx-gain-db 45 --pusch-snr-db 25
 ```
 
-`--stats`先启动并验证同UID专用MPS，再启动本profile的原生FlexRIC RIC、E2-enabled gNB及只读MAC统计xApp。当前使用 `gnb.rt.rx45.snr25.conf`，保留 `sl_ahead=8/min_rxtxtime=8` 和分核，以B01为对照设RX45dB、PUSCH目标25dB。原配置和构建单独保留。gNB后台运行，入口等待NGSetupResponse、实际RF读回、CUDA LDPC初始化、RX/TX真实CIR调用，并核对gNB实际加入MPS。`live-cir`向原生5555端口施加单位tap、零附加噪声初始CIR，GUI就绪后再切换到带噪多径。
+`--stats` starts and verifies the profile's private MPS instance under the same UID, followed by native FlexRIC RIC, the E2-enabled gNB, and a read-only MAC statistics xApp. The current configuration is `gnb.rt.rx45.snr25.conf`, retaining `sl_ahead=8`, `min_rxtxtime=8`, and CPU placement, with RX45/PUSCH25 relative to B01. Original configurations and builds remain separate. The gNB runs in the background; startup waits for NGSetupResponse, actual RF readbacks, CUDA LDPC initialization, real RX/TX CIR calls, and verified gNB membership in MPS. `live-cir` seeds native port 5555 with a unit tap and zero added noise before switching to noisy multipath after GUI readiness.
 
-保持3.600GHz/n78/40MHz/106PRB、7DL+S+2UL，`-E --continuous-tx`、stockUHD4.6、46.08MS/s、FFT1536、TX69.75/RX45和原有物理衰减。不要启动旧b200/24PRB脚本或另一套core/gNB。
+The setup retains 3.600 GHz, n78, 40 MHz, 106 PRBs, 7DL+S+2UL, `-E --continuous-tx`, stock UHD 4.6, 46.08 MS/s, FFT1536, TX69.75/RX45, and the existing physical attenuation. Do not run the legacy B200/24PRB scripts or another core/gNB concurrently.
 
-## 2. 开启 Quectel UE并建立数据会话
+## 2. Enable the Quectel UE and establish its data session
 
 ```bash
 config/b01-rm500q/run register
@@ -28,99 +30,100 @@ config/b01-rm500q/run ping --count 20
 config/b01-rm500q/run status
 ```
 
-`register`会把已正确配置的RM500Q-GL从CFUN0置为CFUN1，检查SIM-ready、实际SIM身份、ROW/AutoSel0、n78能力和完整小区锁。保持现有MBN，不重载、不刷机。`connect`动态发现实际QMI设备和接口，记录本profile的CID/handle与实际分配IPv4；只添加测试peer /32，不改宿主默认路由/DNS。
+`register` moves the correctly configured RM500Q-GL from CFUN0 to CFUN1 and checks SIM readiness, actual SIM identity, ROW/AutoSel0, n78 capability, and the full cell lock. It retains the existing MBN without reloading or flashing firmware. `connect` dynamically discovers the QMI controller and interface, records this profile's CID/handle and assigned IPv4 address, and adds only a test-peer /32 route. It does not change host default routing or DNS.
 
-如需合并第1、2步，可以使用：
+Steps 1 and 2 can be combined:
 
 ```bash
 config/b01-rm500q/run start --stats --stage live-cir --rx-gain-db 45 --pusch-snr-db 25 --count 20
 ```
 
-## 3. 在本地图形桌面的新终端启动 GUI
+## 3. Start the GUI in a local desktop terminal
 
 ```bash
 cd /home/nyu/Sionna_RK_workspace
 config/b01-rm500q/gui --with-noise --send-cir
 ```
 
-该命令启用GUI噪声，并在就绪后自动播放/发送CIR。需要暂停、零附加噪声对照时，另选：
+This enables GUI noise and automatically starts playback/CIR transmission after readiness. For a paused, zero-added-noise reference, use:
 
 ```bash
 config/b01-rm500q/gui
 ```
 
-日常命令中的 `--with-noise` 让中继完整透传GUI的噪声参数；`SNR offset (dB)` 与 `Max noise std (dB)` 控件生效。当前初始值分别为-50和-4。窗口中会显示 `GUI noise enabled`。不带 `--with-noise` 时使用零附加噪声对照模式。两种模式均保留MPS与CPU隔离。只有GUI启动后且发出CIR，噪声才应用到gNB。
+`--with-noise` forwards the GUI noise parameters unchanged, enabling the `SNR offset (dB)` and `Max noise std (dB)` controls. Their current initial values are -50 and -4. The window displays `GUI noise enabled`. Without `--with-noise`, the launcher uses zero added noise. Both modes retain MPS and CPU placement. Noise reaches the gNB only after the GUI sends a CIR update.
 
-此入口核对gNB已加入本profile MPS，然后让GUI加入同一server；GUI运行于CPU10–12、普通调度、MPS20%上限和较低客户端优先级。gNB、core、RIC/xApp由前面的 `run` 命令启动。场景显示采用栅格化、20FPS；CIR继续使用GPU射线追踪。GUI初始化后即使保持暂停，也会完成一次CIR计算供手动发送。
+The launcher verifies that the gNB belongs to this profile's MPS instance, then joins the GUI to the same server. The GUI uses CPUs 10-12, normal scheduling, an MPS cap of 20%, and lower client priority. The preceding `run` commands start gNB, core, RIC, and xApp. Scene display uses rasterization at 20 FPS, while CIR computation uses GPU ray tracing. GUI initialization computes one CIR even when playback remains paused, making manual transmission available.
 
-连接关系：`GUI -> 127.0.0.1:5556（中继） -> 127.0.0.1:5555（原生gNB cir_zmq）`。统计独立走 `gNB E2 -> FlexRIC -> xApp -> 127.0.0.1:5558 -> GUI`，默认显示上下行MCS、BLER、DRB速率以及上行PUSCH SNR；按用户要求不再绘制PRBs。DRB速率纵轴初始为0–100Mbit/s，随实测峰值自动扩展（15%余量，向上取整到10Mbit/s）；逐帧刷新该纵轴，修复原绘图库首次固定0–1后不再更新的问题，横轴缩放/拖动保留。统计完全来自E2，不从Quectel读取；当前MAC-SM没有直接SINR字段，暂不显示SINR。PUSCH SNR图只有上行曲线，下行留空。
+The channel-control path is `GUI -> 127.0.0.1:5556 relay -> 127.0.0.1:5555 native gNB cir_zmq`. Statistics follow a separate path: `gNB E2 -> FlexRIC -> xApp -> 127.0.0.1:5558 -> GUI`. Default plots show DL/UL MCS, BLER, DRB rate, and UL PUSCH SNR; PRB plotting was removed as requested. The DRB rate axis starts at 0-100 Mbit/s and expands with measured peaks, adding 15% headroom and rounding upward to 10 Mbit/s. Its limits refresh every frame, fixing the original plotting library's stale initial 0-1 limits while retaining horizontal zoom/pan. All statistics come from E2, with no Quectel telemetry. Current MAC-SM has no direct SINR field, so SINR is omitted. PUSCH SNR has an UL curve only.
 
-右侧按一列排列CIR与四张统计图，窗口间隔10逻辑像素。宽度约为视口的46%、最大600逻辑像素，图高按可用高度分配；字体缩至约80%。在1054×1000视口，每张图约485×194；1920×1010下约600×196，避免图表之间大块空隙和底部裁切。轴标 `UL SNR (dB)` 指E2的PUSCH SNR。没有UE、E2数据过期或连接断流时保留空坐标轴和状态提示，新数据到达后恢复曲线；不以旧值或零值冒充实时测量。
+The right side contains one column with CIR and four statistics plots, separated by 10 logical pixels. Width is about 46% of the viewport, capped at 600 logical pixels; available height is shared among plots, with fonts at about 80% size. Each plot is approximately 485x194 in a 1054x1000 viewport or 600x196 in a 1920x1010 viewport. This reduces large gaps and bottom clipping. `UL SNR (dB)` denotes E2 PUSCH SNR. Missing UEs, stale E2 data, or interrupted streams leave empty axes with status text; fresh data restores curves. Old or fabricated zero values are not presented as live measurements.
 
-不带选项的GUI默认动画暂停、自动CIR发送关闭；日常命令通过 `--send-cir` 自动开启。手动操作时展开 **Channel emulator**：
+Without options, GUI animation and automatic CIR sending start paused. The normal command enables them with `--send-cir`. For manual control, expand **Channel emulator**:
 
-1. 必要时点 **Request config**，应得到FFT1536、SCS30000、frequency3600000000、14 symbols、48 taps。
-2. 等场景/路径计算完成后，点 **Send CIR** 单次发送。终端应出现 `Received CIR acknowledgment from channel emulator server.`，中继输出 `ack=True`。
-3. 连续更新时，勾选 **Send CIRs to channel emulator**，再点 **Play** 或移动UE。当前更新间隔为0.5秒。
+1. Select **Request config** if needed. Expect FFT1536, SCS30000, frequency3600000000, 14 symbols, and 48 taps.
+2. Once scene/path computation finishes, select **Send CIR** for one update. The terminal should print `Received CIR acknowledgment from channel emulator server.` and the relay should report `ack=True`.
+3. For continuous updates, enable **Send CIRs to channel emulator**, then select **Play** or move the UE. The current minimum update interval is 0.5 seconds.
 
-默认模式中继保持GUI生成的taps、norms和delay indices，将附加噪声固定为0；使用 `--with-noise` 时完整透传噪声参数，GUI噪声控件生效。GUI真实射线追踪CIR采用RK原有归一化语义，具有多径/相位/时变效果，不应当作仍在使用单位通道。GUI RT scene通过本profile的标准API适配入口固定3.600GHz；没有修改已安装的GUI包。CIR采样带宽由FFT1536×SCS30k得到46.08MS/s。
+In default mode, the relay retains GUI taps, norms, and delay indices and fixes added noise to zero. With `--with-noise`, it forwards noise parameters unchanged. The ray-traced CIR retains RK's normalization semantics, including multipath, phase, and time variation; it is not the unit-channel reference. The profile's standard API adapter fixes the GUI RT scene frequency at 3.600 GHz without modifying the installed GUI package. FFT1536 times SCS30 kHz gives the CIR sample rate of 46.08 MS/s.
 
-## 4. 检查、恢复单位信道、停止
+## 4. Inspect restore the unit channel and stop
 
 ```bash
-# 仅查询实际gNB ZMQ配置。
+# Query the actual gNB ZMQ configuration only.
 .venv/bin/python config/b01-rm500q/tools/cir_control.py config
 
-# 发送GUI CIR期间观察无线连通；接口名以status/QMI实际结果为准。
+# Check radio connectivity during GUI CIR updates; use the interface
+# discovered by status/QMI rather than assuming its name.
 config/b01-rm500q/run ping --count 20
 
-# 先暂停自动发送或关闭GUI，再恢复单位tap、零附加噪声。
+# Pause automatic updates or close the GUI before restoring unit CIR.
 .venv/bin/python config/b01-rm500q/tools/cir_control.py unit
 
-# 检查RF、实际库映射、注册、数据；会执行3个绑定接口ping。
+# Check RF, loaded libraries, registration, and data; sends three bound pings.
 config/b01-rm500q/run verify --stats
 
-# 只读取一条新鲜E2统计，不产生测试流量。
+# Read one fresh E2 statistics sample without generating test traffic.
 .venv/bin/python config/b01-rm500q/tools/stats_snapshot.py
 ```
 
-关闭GUI窗口或在其终端按Ctrl+C，只停止本次GUI/中继，gNB保留最后收到的CIR；不会自动恢复单位CIR。完整关闭时先关GUI，再执行：
+Closing the GUI or pressing Ctrl+C in its terminal stops only that GUI/relay session. The gNB retains the latest received CIR; unit CIR is not restored automatically. For complete shutdown, close the GUI and run:
 
 ```bash
 config/b01-rm500q/run stop
 config/b01-rm500q/run status
 ```
 
-要恢复先前已验收的文件单位CIR路径，应在停止后使用 `run start --stage unit-cir --count 20`。文件模式不接收GUI实时CIR。
+To return to the accepted file-based unit-CIR path, stop first, then use `run start --stage unit-cir --count 20`. File mode does not accept live GUI CIR updates.
 
-## 验证范围
+## Validation scope
 
-当前RX45/PUSCH25dB工作点的单位CIR、零附加噪声对照：20/20ping，手动UL接收端24.5Mbit/s，MCS平均16.6/最高19、首传BLER均值约9.4%。冻结证据位于 `config/b01-rm500q/baselines/RK-RX45-SNR25-20261201/`。带噪GUI会改变信道条件；该24.5Mbit/s不能作为带噪GUI的吞吐验收，长时间时序稳定性仍待验证。
+At RX45/PUSCH25, the unit-CIR, zero-added-noise reference passed 20/20 pings and a manual UL receiver test at 24.5 Mbit/s. MCS averaged 16.6 and reached 19; first-transmission BLER averaged about 9.4%. Evidence is in `config/b01-rm500q/baselines/RK-RX45-SNR25-20261201/`. The noisy GUI changes channel conditions, so 24.5 Mbit/s is not noisy-GUI throughput acceptance. Long-duration timing stability remains unverified.
 
-旧 `unit-cir` 路径的10/10真实硬件接入验收仍保留。初始 `live-cir --stats` 验证覆盖B210/Quectel接入、20/20无线ping、上下行短时TCP和216条真实GUI订阅/历史数据，当时没有自动打开GUI窗口。历史证据位于 `config/b01-rm500q/validation/e2-stats/`。
+The earlier `unit-cir` path retains its 10/10 real-hardware registration acceptance. Initial `live-cir --stats` validation covered B210/Quectel attachment, 20/20 radio pings, short TCP in both directions, and 216 real GUI subscriber/history samples; it did not automatically open a GUI window. Historical local evidence is in `config/b01-rm500q/validation/e2-stats/`.
 
-后续实时修复已实际打开GUI，在45秒窗口中自动计算并发送69次射线CIR，69次全部ACK；同时70/70无线ping，无新增UHD late/underflow、RX overflow或UL failure。gNB与GUI实际属于同一私有MPS；原CPU侧CIR loader的持锁解析与共享读取缓冲已修复。结束后关闭验证GUI并恢复单位CIR。新证据见 `validation/rt-mps/` 和 [B01_realtime_MPS.md](B01_realtime_MPS.md)。这是短时连通与时序验证，尚未验收持续吞吐或CIR/SINR标定；CUDA LDPC路径的UL首传BLER偏高仍未解决。
+After the realtime fixes, a real GUI computed and sent 69 ray-traced CIR updates during a 45-second run, with 69/69 ACKs, 70/70 radio pings, and no new UHD late/underflow, RX overflow, or UL failure events. The gNB and GUI shared the same private MPS server. The CPU CIR loader's parsing under lock and shared read buffer were fixed. The validation GUI was closed afterward and unit CIR restored. See local `validation/rt-mps/` and [B01_realtime_MPS.md](B01_realtime_MPS.md). This establishes short connectivity/timing validation, not sustained throughput or CIR/SINR calibration. High UL first-transmission BLER in the CUDA LDPC path remains unresolved.
 
-GUI中继日志仅保存到本profile私有 `logs/gui-cir-*`。gNB/AT/QMI日志与凭据仍按原profile权限保留；所有原有RK修改和B01冻结文件保持不动。
+GUI relay journals stay in private `logs/gui-cir-*`. gNB, AT, QMI logs, and credentials retain their profile permissions. The original RK changes and independently frozen Native B01 records remain preserved; English translations of workspace documents are tracked separately from radio changes.
 
 ## DL iperf
 
-GUI使用 `gui --with-noise --send-cir` 启动后保持运行。另一个终端启动服务端：
+Keep `gui --with-noise --send-cir` running. Start the server in another terminal:
 
 ```bash
 docker exec -it oai-b210-rm500q-oai-ext-dn-1 iperf3 -s -p 5203
 ```
 
-仓库根目录的第三个终端读取本次UE地址并运行30秒下行TCP：
+In a third terminal at the workspace root, read the current UE address and run 30 seconds of DL TCP:
 
 ```bash
 UE_IP=$(python3 -c 'import json; print(json.load(open("config/b01-rm500q/secrets/qmi-session.json"))["address"].split("/")[0])')
 iperf3 -c 192.168.79.135 -p 5203 -B "$UE_IP" -R -t 30 -i 1 --forceflush
 ```
 
-`-R`使ext-DN向UE发送数据。GUI中观察DL DRB rate、DL MCS及DL BLER；DRB与iperf应用吞吐口径不同。
+`-R` makes ext-DN send to the UE. Observe DL DRB rate, MCS, and BLER in the GUI. DRB rate and iperf application throughput measure different layers.
 
-UL使用同一服务端，待DL结束后执行：
+After DL finishes, use the same server for UL:
 
 ```bash
 iperf3 -c 192.168.79.135 -p 5203 -B "$UE_IP" -t 30 -i 1 --forceflush

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real desktop GUI/CIR + radio ping, MPS membership and UHD deadline check."""
 import collections
+import argparse
 import gzip
 import json
 import os
@@ -20,7 +21,20 @@ def markers(text):
     return dict(collections.Counter(''.join(runs)))
 
 
+def noise_parameters_match(events, with_noise):
+    messages=[row['message'] for row in events
+              if row.get('event')=='request' and row.get('message',{}).get('msg_type')=='cir']
+    if not messages:
+        return False
+    if with_noise:
+        return all(row.get('sigma_scaling',0)>0 and row.get('sigma_max',0)>0 for row in messages)
+    return all(row.get('sigma_scaling')==0 and row.get('sigma_max')==0 for row in messages)
+
+
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--with-noise',action='store_true',help='Validate forwarded nonzero GUI noise parameters')
+    args=parser.parse_args()
     record=json.loads((ROOT/'logs/gnb-process.json').read_text())
     assert realtime_profile.is_tuned_configuration(record['argv'])
     mps_runtime.require_client(record['pid'])
@@ -30,10 +44,13 @@ def main():
     assert route['dev']==qmi['interface']
     result={'started_utc':stamp(),'gnb_pid':record['pid'],'gnb_config_sha256':record['config_sha256'],
             'gnb_binary_sha256':record['binary_sha256'],'route':route,'source':source,
-            'GUI_automatic_CIR_start_after_s':10,'gui_seconds':45,'radio_restarted':False}
+            'GUI_automatic_CIR_start_after_s':10,'gui_seconds':45,'radio_restarted':False,
+            'GUI_noise_enabled':args.with_noise}
     capture=ROOT/'logs'/('gui-validation-'+stamp()+'.log')
+    command=[str(ROOT/'gui'),'--validate-seconds','45','--validate-send-cir']
+    if args.with_noise:command.append('--with-noise')
     with capture.open('xb') as stream:
-        gui=subprocess.Popen([str(ROOT/'gui'),'--validate-seconds','45','--validate-send-cir'],
+        gui=subprocess.Popen(command,
                              stdout=stream,stderr=subprocess.STDOUT,env=os.environ.copy(),start_new_session=True)
     try:
         deadline=time.monotonic()+60
@@ -62,10 +79,12 @@ def main():
         result['CIR_requests']=sum(x.get('event')=='request' and x.get('message',{}).get('msg_type')=='cir' for x in events)
         result['CIR_acks']=sum(x.get('cir_acknowledged',False) for x in events)
         result['CIR_timeouts']=sum(x.get('upstream_timed_out',False) for x in events)
+        result['forwarded_noise_parameters_match_mode']=noise_parameters_match(events,args.with_noise)
         result['passed']=(ping.returncode==0 and '70 received' in ping.stdout and result['gui_exit_code']==0
                           and result['CIR_requests']>0 and result['CIR_acks']==result['CIR_requests']
                           and not result['CIR_timeouts'] and not result['UHD_markers_during_GUI']
-                          and not result['rx_overflows_during_GUI'] and not result['UL_failure_releases_during_GUI'])
+                          and not result['rx_overflows_during_GUI'] and not result['UL_failure_releases_during_GUI']
+                          and result['forwarded_noise_parameters_match_mode'])
     except Exception as error:
         result.update(passed=False,error=str(error))
     finally:

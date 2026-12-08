@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[1]
 PROFILE=ROOT/'config/b01-rm500q'
 sys.path.insert(0,str(PROFILE/'tools'))
 from baseline import credentials, envfile, redact
-from workspace_paths import B01
+from workspace_paths import B01, python_executable
 from bootstrap import reference_manifest, freeze_host
 
 
@@ -49,7 +49,7 @@ def main():
     execute([*compose,'config','--quiet'])
     execute([*compose,'pull'])
     execute([*compose,'up','-d','--wait','--wait-timeout','240'])
-    execute([ROOT/'.venv/bin/python',B01/'tools/provision_subscriber.py'])
+    execute([python_executable(),B01/'tools/provision_subscriber.py'])
     # The provisioner preserves database SQN and updates the public-value template
     # in the ignored local reference. Refresh its file checks explicitly.
     reference_manifest()

@@ -1,4 +1,5 @@
 /.venv/
+/.venvs/
 /references/
 /local/
 /repository-backups/

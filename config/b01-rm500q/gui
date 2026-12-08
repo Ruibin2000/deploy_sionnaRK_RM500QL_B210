@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 profile=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec "$profile/../../.venv/bin/python" "$profile/tools/start_gui.py" "$@"
+venv=${RK_VENV:-"$profile/../../.venv"}
+case "$venv" in /*) ;; *) venv="$profile/../../$venv" ;; esac
+exec "$venv/bin/python" "$profile/tools/start_gui.py" "$@"

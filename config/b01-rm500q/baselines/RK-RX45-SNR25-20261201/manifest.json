@@ -71,7 +71,7 @@
     "patches/plugins-evidence.patch": "bc527aef1f1693b1eefc055b713566626fb496452e8092009fc2cb0ad5cd057d",
     "baselines/RK-RX45-SNR25-20261201/gnb.conf": "9a2f3a74fcb0ded0a37baac8bdb267aa2340d69617576b5cc67a463c1417142f",
     "baselines/RK-RX45-SNR25-20261201/acceptance.json": "647cb623ff12b928784d2bd84de1d4f354c552d710c49f3ae935432178174fe6",
-    "baselines/RK-RX45-SNR25-20261201/commands.md": "19f27cc357e67c95925ebd52c3c39c3d2ffdc38c9a0e24cf149f8f75fd0badc8",
+    "baselines/RK-RX45-SNR25-20261201/commands.md": "d740f57a9636f26694ce073df5159d07cf6c53d844616597d8d2f4a33396a418",
     "baselines/RK-RX45-SNR25-20261201/verification.json": "8b26a069f7fed49cf75a1db66b3a8f446b9fb4fbfeabd1a8c5606d7c741b5cf4"
   },
   "provenance_sha256": {
@@ -114,5 +114,12 @@
     "build-flexric.sh": "e3c18eaf67e92e5f43f0af9a6ae96302968e56d6fcb0ace8964ae7b0457b5544",
     "build.sh": "75f3e65bf187d4fa263672554692c9c1c839755ea47bda3f3e6ce971ec70bcc4"
   },
-  "working_command_file": "/home/nyu/Sionna_RK_workspace/cmd_2.md"
+  "working_command_file": "/home/nyu/Sionna_RK_workspace/cmd_2.md",
+  "documentation_translation": {
+    "language": "English",
+    "date": "2026-12-08",
+    "previous_manifest_sha256": "ae76dbdf8cd093492d56de688ea4a30bee08198d673e4fb16fffd64f3f37d351",
+    "previous_commands_sha256": "19f27cc357e67c95925ebd52c3c39c3d2ffdc38c9a0e24cf149f8f75fd0badc8",
+    "scope": "Translated README and historical command snapshot; radio configuration and binary hash values retained"
+  }
 }

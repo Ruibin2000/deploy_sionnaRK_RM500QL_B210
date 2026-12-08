@@ -1,6 +1,6 @@
 # B210 and Quectel Operation Manual
 
-[Repository overview](README.md) · [Deployment details](config/b01-rm500q/README.md) · [Realtime and MPS](docs/B01_realtime_MPS.md) · [E2 statistics](docs/B01_xapp_stats.md)
+[Repository overview](README.md) · [Deployment details](../../../../config/b01-rm500q/README.md) · [Realtime and MPS](../../../../docs/B01_realtime_MPS.md) · [E2 statistics](../../../../docs/B01_xapp_stats.md)
 
 The deployment workspace is the working directory. On the original Spark it is `/home/nyu/Sionna_RK_workspace`; on another Spark use your clone directory. The December 8 workspace refactor preserves the December 1 radio settings and acceptance record. Official source code is fetched separately and pinned in `references.lock.json`.
 

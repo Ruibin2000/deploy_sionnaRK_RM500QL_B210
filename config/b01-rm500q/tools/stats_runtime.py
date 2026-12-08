@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import e2_services
+from workspace_paths import python_executable
 
 
 def activate(base, tuned=True, use_rt_build=True, rx_gain_db=None, pusch_snr_db=None):
@@ -87,7 +88,7 @@ def activate(base, tuned=True, use_rt_build=True, rx_gain_db=None, pusch_snr_db=
                 mps_runtime.require_client(base.gnb_state()['pid'])
             if set(e2_services.state())!={'ric','xapp'}:
                 raise ValueError('Owned RIC/xApp are not both running')
-            text=base.checked([str(base.RK/'.venv/bin/python'),str(root/'tools/stats_snapshot.py')],timeout=10)
+            text=base.checked([str(python_executable()),str(root/'tools/stats_snapshot.py')],timeout=10)
             base.save('results/e2-fresh-stats.json',json.loads(text))
             print('Fresh real xApp statistics also verified on localhost5558.')
 

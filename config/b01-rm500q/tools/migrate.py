@@ -15,7 +15,7 @@ import sys
 import time
 
 from baseline import ROOT, at_commands, credentials, redact, rf_gate, run, save, stamp
-from workspace_paths import B01, load_lock, usrp_serial
+from workspace_paths import B01, load_lock, usrp_serial, python_executable
 
 RK = ROOT.parents[1]
 BUILD = ROOT / 'build/ran'
@@ -166,7 +166,7 @@ def gnb_start(stage):
             raise ValueError('RK gNB exited during startup; inspect '+str(path))
         text = path.read_text(errors='replace')
         if stage == 'live-cir' and not live_cir_seeded and 'CIR ZMQ initialized' in text:
-            seeded = run([str(RK/'.venv/bin/python'), str(ROOT/'tools/cir_control.py'), 'unit', '--timeout-ms', '500'], timeout=5)
+            seeded = run([str(python_executable()), str(ROOT/'tools/cir_control.py'), 'unit', '--timeout-ms', '500'], timeout=5)
             if seeded.returncode == 0:
                 live_cir_seeded = True
                 save('results/live-cir-unit-seed.json', json.loads(seeded.stdout))

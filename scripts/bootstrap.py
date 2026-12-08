@@ -17,6 +17,8 @@ PROFILE = ROOT/'config/b01-rm500q'
 REF = ROOT/'references/oai-b01'
 PINS = json.loads((ROOT/'references.lock.json').read_text())
 NAME = 'RK-RX45-SNR25-20261208'
+sys.path.insert(0,str(PROFILE/'tools'))
+from workspace_paths import venv_directory
 APT = ['build-essential','cmake','ninja-build','git','pkg-config','autoconf','automake',
        'libtool','python3-dev','python3-venv','python3-yaml','python3-serial','python3-zmq',
        'libuhd-dev','uhd-host','libconfig-dev','libsctp-dev','libcjson-dev','libzmq3-dev',
@@ -116,7 +118,7 @@ def prepare_reference():
     shutil.copytree(ROOT/'config/b01-reference',REF)
     write_json(REF/'workspace-reference.json',{'managed_by':'Sionna_RK_workspace'})
     for name in ('logs','results','secrets','configs/gnb'): (REF/name).mkdir(parents=True,exist_ok=True)
-    (REF/'.venv').symlink_to(ROOT/'.venv',target_is_directory=True)
+    (REF/'.venv').symlink_to(venv_directory(),target_is_directory=True)
     (REF/'secrets').rmdir();(REF/'secrets').symlink_to(PROFILE/'secrets',target_is_directory=True)
     return True
 
@@ -163,9 +165,9 @@ def build(serial):
     new_reference=prepare_reference()
     fetch('openairinterface5g')
     if new_reference:fetch('oai-cn5g-fed')
-    python=ROOT/'.venv/bin/python'
+    python=venv_directory()/'bin/python'
     if not python.exists():
-        run([sys.executable,'-m','venv',ROOT/'.venv'])
+        run([sys.executable,'-m','venv',venv_directory()])
         run([python,'-m','pip','install','--upgrade','pip'])
         run([python,'-m','pip','install','-r',ROOT/'requirements.lock.txt'])
     if new_reference:

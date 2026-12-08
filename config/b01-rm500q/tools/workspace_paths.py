@@ -9,6 +9,20 @@ B01 = Path(os.environ.get('RK_B01_BASELINE', WORKSPACE/'references/oai-b01')).re
 LOCAL = PROFILE/'local'
 
 
+def venv_directory():
+    directory = Path(os.environ.get('RK_VENV', WORKSPACE/'.venv')).expanduser()
+    return (directory if directory.is_absolute() else WORKSPACE/directory).absolute()
+
+
+def python_executable():
+    # Keep the venv interpreter path: resolving its symlink would select the
+    # system interpreter and lose the virtual environment.
+    executable = venv_directory()/'bin/python'
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        raise ValueError('Selected environment has no executable Python: '+str(executable))
+    return executable
+
+
 def load_lock(name):
     path = LOCAL/name
     return json.loads((path if path.exists() else PROFILE/name).read_text())

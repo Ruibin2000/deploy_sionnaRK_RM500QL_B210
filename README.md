@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 # deploy_sionnaRK_RM500QL_B210
 
-[Operation manual](操作手册.md) · [Deployment profile](config/b01-rm500q/README.md) · [Migration report](docs/B01_migration_report.md) · [Realtime and MPS changes](docs/B01_realtime_MPS.md) · [E2 statistics](docs/B01_xapp_stats.md) · [Source versions](references.lock.json) · [Official Sionna RK](https://github.com/NVlabs/sionna-rk)
+[Operation manual](OPERATION_MANUAL.md) · [Deployment profile](config/b01-rm500q/README.md) · [Migration report](docs/B01_migration_report.md) · [Realtime and MPS changes](docs/B01_realtime_MPS.md) · [E2 statistics](docs/B01_xapp_stats.md) · [Source versions](references.lock.json) · [Official Sionna RK](https://github.com/NVlabs/sionna-rk)
 
 This standalone workspace deploys the official **NVIDIA Sionna Research Kit** with a USRP B210 and a commercial Quectel RM500Q-GL UE on DGX Spark. Deployment changes live here as configurations, patches, tools, and documentation. Official RK, OAI, and FlexRIC are external references pinned by commit in `references.lock.json`; their source histories are not copied into this repository.
 
@@ -67,7 +67,9 @@ The deployment recipes are provided for reproduction. A clean-machine rebuild an
 
 The current checkout remains `/home/nyu/Sionna_RK_workspace`. Its private environment, build artifacts, credentials, and existing nine-service core have been preserved. It reuses the independently frozen Native B01 through `references/oai-b01`; skip new-host provisioning on this machine.
 
-From the workspace root, run `./scripts/rk start`, then `./scripts/rk gui` in a separate desktop terminal. `gui` starts automatic CIR updates with noise enabled. Use `./scripts/rk status` to inspect the experiment and `./scripts/rk stop` to shut it down. The [operation manual](操作手册.md) includes manual UL and DL iperf tests and unit-CIR restoration.
+From the workspace root, run `./scripts/rk start`, then `./scripts/rk gui` in a separate desktop terminal. `gui` starts automatic CIR updates with noise enabled. Use `./scripts/rk status` to inspect the experiment and `./scripts/rk stop` to shut it down. The [operation manual](OPERATION_MANUAL.md) includes manual UL and DL iperf tests and unit-CIR restoration.
+
+To repeat the experiments in a clean Python environment on this machine, follow the manual's separate-venv workflow. Set `RK_VENV` in every terminal to select that environment; the default remains `.venv`. `scripts/rk check-env --sdk --gpu` checks the Python lock, native SDK import, and small GPU operations before radio validation. The manual tests unit CIR, realtime ray-traced CIR without added noise, and realtime CIR with noise as separate stages.
 
 ## Repository layout
 
@@ -79,7 +81,7 @@ From the workspace root, run `./scripts/rk start`, then `./scripts/rk gui` in a 
 | `docs/` | Deployment documents and the original upstream README |
 | `references.lock.json` | Official source URLs and exact revisions |
 | `references/` | Ignored local reference checkouts; created by setup |
-| `操作手册.md` | Current startup, GUI, traffic tests, verification, and shutdown instructions |
+| `OPERATION_MANUAL.md` | Current startup, GUI, traffic tests, verification, and shutdown instructions |
 
 The original Native B01 and private repository backups remain outside this workspace. A new host prepares a B01-compatible source/dependency reference locally, without needing this user's home directory or the private fork.
 

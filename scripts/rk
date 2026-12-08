@@ -4,6 +4,8 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd -- "$repo"
 profile=config/b01-rm500q
+venv=${RK_VENV:-"$repo/.venv"}
+case "$venv" in /*) ;; *) venv="$repo/$venv" ;; esac
 action=${1:-help}
 if (( $# )); then shift; fi
 case "$action" in
@@ -11,7 +13,13 @@ case "$action" in
     exec /usr/bin/python3 scripts/bootstrap.py "$@"
     ;;
   provision)
-    exec .venv/bin/python scripts/provision_core.py "$@"
+    exec "$venv/bin/python" scripts/provision_core.py "$@"
+    ;;
+  python)
+    exec "$venv/bin/python" "$@"
+    ;;
+  check-env)
+    exec "$venv/bin/python" scripts/check_python_env.py "$@"
     ;;
   start)
     exec "$profile/run" start --stats --stage live-cir "$@"
@@ -26,7 +34,7 @@ case "$action" in
     exec "$profile/run" verify --stats "$@"
     ;;
   cir-unit)
-    exec .venv/bin/python "$profile/tools/cir_control.py" unit "$@"
+    exec "$venv/bin/python" "$profile/tools/cir_control.py" unit "$@"
     ;;
   run)
     exec "$profile/run" "$@"
@@ -37,6 +45,8 @@ Usage: scripts/rk <command> [options]
 
   setup       Prepare a new Spark; use setup --help for stages.
   provision   Initialize the new host's core using local SIM credentials.
+  python ...  Run Python from RK_VENV (default: .venv).
+  check-env   Check the selected environment; optional --sdk and --gpu checks.
   start       Start gNB, core, E2 and Quectel UE (RX45/SNR25, live CIR).
   gui         Start GUI with noise and automatic CIR updates.
   status      Show the owned experiment's status.
@@ -45,7 +55,8 @@ Usage: scripts/rk <command> [options]
   stop        Stop the owned experiment, preserving volumes and credentials.
   run ...     Pass advanced commands to config/b01-rm500q/run unchanged.
 
-Run GUI in a separate desktop terminal. See 操作手册.md for manual iperf tests.
+Set RK_VENV to select a separate Python environment in every terminal.
+Run GUI in a separate desktop terminal. See OPERATION_MANUAL.md for instructions.
 HELP
     ;;
   *)
