@@ -43,7 +43,7 @@ case "$action" in
     cat <<'HELP'
 Usage: scripts/rk <command> [options]
 
-  setup       Prepare a new Spark; use setup --help for stages.
+  setup       Prepare a new Spark; see docs/INSTALLATION_MANUAL.md.
   provision   Initialize the new host's core using local SIM credentials.
   python ...  Run Python from RK_VENV (default: .venv).
   check-env   Check the selected environment; optional --sdk and --gpu checks.
@@ -56,7 +56,7 @@ Usage: scripts/rk <command> [options]
   run ...     Pass advanced commands to config/b01-rm500q/run unchanged.
 
 Set RK_VENV to select a separate Python environment in every terminal.
-Run GUI in a separate desktop terminal. See OPERATION_MANUAL.md for instructions.
+Run GUI in a separate desktop terminal. See docs/OPERATION_MANUAL.md for instructions.
 HELP
     ;;
   *)

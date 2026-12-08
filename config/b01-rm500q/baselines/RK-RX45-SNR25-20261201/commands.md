@@ -1,6 +1,6 @@
 # RK-RX45-SNR25-20261201 startup and shutdown snapshot
 
-This is the English translation of the December 1 command snapshot. It retains the historical nested-checkout paths. For the current workspace and separate-venv workflow, use the root [operation manual](../../../../OPERATION_MANUAL.md).
+This is the English translation of the December 1 command snapshot. It retains the historical nested-checkout paths. For the current workspace and separate-venv workflow, use the root [operation manual](../../../../docs/OPERATION_MANUAL.md).
 
 Fixed radio settings: n78 /3.600 GHz /40 MHz /106 PRBs,7DL+S+2UL, actual RX45 dB and TX69.75 dB, PUSCH target25 dB, and PUCCH target20 dB.
 

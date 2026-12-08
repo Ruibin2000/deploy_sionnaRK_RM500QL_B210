@@ -71,7 +71,7 @@
     "patches/plugins-evidence.patch": "bc527aef1f1693b1eefc055b713566626fb496452e8092009fc2cb0ad5cd057d",
     "baselines/RK-RX45-SNR25-20261201/gnb.conf": "9a2f3a74fcb0ded0a37baac8bdb267aa2340d69617576b5cc67a463c1417142f",
     "baselines/RK-RX45-SNR25-20261201/acceptance.json": "647cb623ff12b928784d2bd84de1d4f354c552d710c49f3ae935432178174fe6",
-    "baselines/RK-RX45-SNR25-20261201/commands.md": "d740f57a9636f26694ce073df5159d07cf6c53d844616597d8d2f4a33396a418",
+    "baselines/RK-RX45-SNR25-20261201/commands.md": "a68903b7b7f8d9b9063876e6f8d19bcca4aac47d00389dc3b23f812496a928eb",
     "baselines/RK-RX45-SNR25-20261201/verification.json": "8b26a069f7fed49cf75a1db66b3a8f446b9fb4fbfeabd1a8c5606d7c741b5cf4",
     "baselines/RK-RX45-SNR25-20261208/gnb.conf": "a5686601b60327a7993c4c199ddb008136ed7080ceddf5a6417dffb4ce2ffff5",
     "baselines/RK-RX45-SNR25-20261208/acceptance.json": "aea5990beb231d93c6c9e46191f2e5ada39a8aef287961555047bd9c603397c9",
@@ -119,7 +119,7 @@
     "build.sh": "df360df26bfe05cee07ee34ea7c3b4ddb6917c57afebe425ddbfbc1646a704a0",
     "tools/workspace_paths.py": "cf3fbccddfce9b9ee7a4c80047c9361ed07e31f750f4562b5d8c00c0c55760e3"
   },
-  "working_command_file": "OPERATION_MANUAL.md",
+  "working_command_file": "docs/OPERATION_MANUAL.md",
   "deployment_root": "/home/nyu/Sionna_RK_workspace",
   "parent_reference": "RK-RX45-SNR25-20261201",
   "scope": "workspace deployment; no new RF acceptance",
